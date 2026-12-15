@@ -1,9 +1,12 @@
 package com.minimarket;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.config.SupplierDirectory;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
+import com.minimarket.service.ReportService;
+import com.minimarket.service.StockAlertBroadcaster;
 import java.util.Arrays;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
@@ -34,6 +37,18 @@ public class MiniMarketApp {
             InventoryReport r2 = ctx.getBean(InventoryReport.class);
             System.out.println(r1 == r2);
             System.out.println(r2.getLines().size());
+
+            ctx.getBean(StockAlertBroadcaster.class).broadcast(productService.getByCode("TP001"));
+
+            ReportService reportService = ctx.getBean(ReportService.class);
+            InventoryReport first = reportService.buildStockReport();
+            InventoryReport second = reportService.buildStockReport();
+            System.out.printf("Báo cáo 1: %d dòng, báo cáo 2: %d dòng, cùng object: %b%n",
+                    first.getLines().size(), second.getLines().size(), first == second);
+
+            SupplierDirectory directory = ctx.getBean("supplierDirectory", SupplierDirectory.class);
+            System.out.println("Số nhà cung cấp: " + directory.getSuppliers().size());
+            System.out.println("Email admin: " + directory.getContactEmails().getProperty("admin"));
         }
     }
 }

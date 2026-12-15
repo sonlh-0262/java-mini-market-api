@@ -18,7 +18,7 @@ class InventoryServiceTest {
 
     private final ProductRepository repo = new InMemoryProductRepository();
     private final List<Product> alerts = new ArrayList<>();
-    private final InventoryService service = new InventoryService(repo, alerts::add);
+    private final InventoryService service = new InventoryService(repo, alerts::add, 5);
 
     @BeforeEach
     void setUp() {

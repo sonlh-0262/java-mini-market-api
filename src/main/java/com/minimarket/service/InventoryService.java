@@ -3,19 +3,23 @@ package com.minimarket.service;
 import com.minimarket.entity.Product;
 import com.minimarket.repository.ProductRepository;
 import java.util.NoSuchElementException;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
 public class InventoryService {
 
-    private static final int LOW_STOCK_THRESHOLD = 5;
-
     private final ProductRepository productRepository;
     private final StockAlertNotifier notifier;
+    private final int lowStockThreshold;
 
-    public InventoryService(ProductRepository productRepository, StockAlertNotifier notifier) {
+    public InventoryService(ProductRepository productRepository,
+                            @Qualifier("emailStockAlertNotifier") StockAlertNotifier notifier,
+                            @Value("${minimarket.low-stock-threshold}") int lowStockThreshold) {
         this.productRepository = productRepository;
         this.notifier = notifier;
+        this.lowStockThreshold = lowStockThreshold;
     }
 
     public Product importStock(String code, int qty) {
@@ -38,7 +42,7 @@ public class InventoryService {
         }
         product.setQuantity(product.getQuantity() - qty);
         productRepository.save(product);
-        if (product.getQuantity() < LOW_STOCK_THRESHOLD) {
+        if (product.getQuantity() < lowStockThreshold) {
             notifier.lowStock(product);
         }
         return product;
