@@ -1,5 +1,6 @@
 package com.minimarket.service;
 
+import com.minimarket.aspect.Audited;
 import com.minimarket.entity.Product;
 import com.minimarket.repository.ProductRepository;
 import java.util.Map;
@@ -23,6 +24,7 @@ public class InventoryService {
         this.lowStockThreshold = lowStockThreshold;
     }
 
+    @Audited(action = "IMPORT")
     public Product importStock(String code, int qty) {
         if (qty <= 0) {
             throw new IllegalArgumentException("Số lượng nhập phải > 0");
@@ -32,6 +34,7 @@ public class InventoryService {
         return productRepository.save(product);
     }
 
+    @Audited(action = "EXPORT")
     public Product exportStock(String code, int qty) {
         if (qty <= 0) {
             throw new IllegalArgumentException("Số lượng xuất phải > 0");

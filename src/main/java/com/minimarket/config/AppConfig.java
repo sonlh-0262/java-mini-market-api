@@ -14,7 +14,7 @@ import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 @ComponentScan("com.minimarket")
 @EnableAspectJAutoProxy
 @PropertySource("classpath:minimarket.properties")
-@ImportResource("classpath:legacy-suppliers.xml")
+@ImportResource({"classpath:legacy-suppliers.xml", "classpath:aop-monitor.xml"})
 public class AppConfig {
 
     @Bean

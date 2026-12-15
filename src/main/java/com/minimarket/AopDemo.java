@@ -1,5 +1,6 @@
 package com.minimarket;
 
+import com.minimarket.aspect.AuditLog;
 import com.minimarket.config.AppConfig;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
@@ -42,6 +43,26 @@ public class AopDemo {
                 System.out.println(e.getMessage());
             }
             inventoryService.exportBatch(Map.of("TP001", 1, "SS001", 2));
+        }
+
+        System.out.println("=== Bài 4 ===");
+        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+            InventoryService inventoryService = ctx.getBean(InventoryService.class);
+            ProductService productService = ctx.getBean(ProductService.class);
+            inventoryService.importStock("TP001", 5);
+            try {
+                inventoryService.exportStock("SS001", 100);
+            } catch (IllegalStateException e) {
+                System.out.println(e.getMessage());
+            }
+            inventoryService.exportStock("DM001", 1);
+            productService.findAll();
+            ctx.getBean(AuditLog.class).findAll().forEach(System.out::println);
+        }
+
+        System.out.println("=== Bài 5 ===");
+        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+            ctx.getBean(InventoryService.class).exportStock("TP001", 10);
         }
     }
 }
