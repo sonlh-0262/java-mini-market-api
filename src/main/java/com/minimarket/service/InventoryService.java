@@ -2,6 +2,7 @@ package com.minimarket.service;
 
 import com.minimarket.entity.Product;
 import com.minimarket.repository.ProductRepository;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,6 +47,10 @@ public class InventoryService {
             notifier.lowStock(product);
         }
         return product;
+    }
+
+    public void exportBatch(Map<String, Integer> items) {
+        items.forEach((code, qty) -> this.exportStock(code, qty));
     }
 
     private Product find(String code) {
