@@ -4,32 +4,49 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.minimarket.config.DataLabConfig;
+import com.minimarket.entity.Category;
+import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
-import com.minimarket.entity.ProductType;
-import com.minimarket.repository.InMemoryProductRepository;
+import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.transaction.annotation.Transactional;
 
+@ExtendWith(SpringExtension.class)
+@ContextConfiguration(classes = DataLabConfig.class)
+@Transactional
 class InventoryServiceTest {
 
-    private final ProductRepository repo = new InMemoryProductRepository();
+    @Autowired
+    private ProductRepository repo;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
     private final List<Product> alerts = new ArrayList<>();
-    private final InventoryService service = new InventoryService(repo, alerts::add, 5);
+    private InventoryService service;
 
     @BeforeEach
     void setUp() {
-        repo.save(new Product("TP001", "Sữa tươi Vinamilk", ProductType.FOOD, 12, new BigDecimal("32000")));
+        service = new InventoryService(repo, alerts::add, 5);
+        Category food = categoryRepository.save(new Category("Thực phẩm"));
+        repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
     }
 
     @Test
     void importStockIncreasesQuantity() {
         service.importStock("TP001", 8);
 
-        assertEquals(20, repo.findByCode("TP001").orElseThrow().getQuantity());
+        assertEquals(20, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
         assertTrue(alerts.isEmpty());
     }
 
@@ -38,7 +55,7 @@ class InventoryServiceTest {
         var ex = assertThrows(IllegalStateException.class, () -> service.exportStock("TP001", 15));
 
         assertEquals("Không đủ tồn kho TP001: còn 12, yêu cầu 15", ex.getMessage());
-        assertEquals(12, repo.findByCode("TP001").orElseThrow().getQuantity());
+        assertEquals(12, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
         assertTrue(alerts.isEmpty());
     }
 

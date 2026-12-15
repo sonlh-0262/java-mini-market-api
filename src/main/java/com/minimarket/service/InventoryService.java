@@ -57,7 +57,7 @@ public class InventoryService {
     }
 
     private Product find(String code) {
-        return productRepository.findByCode(code)
+        return productRepository.findByCodeIgnoreCase(code)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy sản phẩm " + code));
     }
 }

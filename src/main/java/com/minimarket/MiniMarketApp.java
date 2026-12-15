@@ -2,6 +2,10 @@ package com.minimarket;
 
 import com.minimarket.config.AppConfig;
 import com.minimarket.config.SupplierDirectory;
+import com.minimarket.fixtures.SampleDataSeeder;
+import com.minimarket.repository.CategoryRepository;
+import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.SupplierRepository;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
@@ -14,6 +18,8 @@ public class MiniMarketApp {
 
     public static void main(String[] args) {
         try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+            new SampleDataSeeder(ctx.getBean(ProductRepository.class), ctx.getBean(CategoryRepository.class),
+                    ctx.getBean(SupplierRepository.class)).seed();
             ProductService productService = ctx.getBean(ProductService.class);
             productService.findAll().forEach(p -> System.out.printf("%-6s | %-20s | %3d%n",
                     p.getCode(), p.getName(), p.getQuantity()));

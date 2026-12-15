@@ -6,6 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.fixtures.M2Fixture;
+import com.minimarket.repository.CategoryRepository;
+import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.SupplierRepository;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
 import java.util.List;
@@ -25,6 +29,8 @@ class AuditAspectTest {
     @BeforeEach
     void setUp() {
         ctx = new AnnotationConfigApplicationContext(AppConfig.class);
+        M2Fixture.load(ctx.getBean(ProductRepository.class), ctx.getBean(CategoryRepository.class),
+                ctx.getBean(SupplierRepository.class));
         inventoryService = ctx.getBean(InventoryService.class);
         productService = ctx.getBean(ProductService.class);
         auditLog = ctx.getBean(AuditLog.class);
