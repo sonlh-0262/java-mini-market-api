@@ -8,7 +8,6 @@ import com.minimarket.service.ProductService;
 import com.minimarket.service.ReportService;
 import com.minimarket.service.StockAlertBroadcaster;
 import java.util.Arrays;
-import java.util.Map;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 public class MiniMarketApp {
@@ -25,10 +24,6 @@ public class MiniMarketApp {
             System.out.println(ctx.getBean(ProductService.class) == ctx.getBean(ProductService.class));
 
             InventoryService inventoryService = ctx.getBean(InventoryService.class);
-            System.out.println(inventoryService.getClass().getName());
-            inventoryService.importStock("TP001", 5);
-            inventoryService.exportStock("DM001", 1);
-            inventoryService.exportBatch(Map.of("TP001", 1, "SS001", 2));
             inventoryService.exportStock("TP001", 10);
             inventoryService.exportStock("SS001", 15);
             try {
