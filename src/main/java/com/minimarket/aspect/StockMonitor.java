@@ -1,16 +1,21 @@
 package com.minimarket.aspect;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class StockMonitor {
 
+    private static final Logger log = LoggerFactory.getLogger(StockMonitor.class);
+
     public void monitor(Object service) {
-        System.out.println("[MONITOR] gọi " + service.getClass().getSimpleName());
+        log.info("[MONITOR] gọi {}", service.getClass().getSimpleName());
     }
 
     public void afterChange(Object retVal) {
-        System.out.println("[MONITOR] kết quả " + retVal);
+        log.info("[MONITOR] kết quả {}", retVal);
     }
 
     public void releaseLock() {
-        System.out.println("[MONITOR] kết thúc thao tác kho");
+        log.info("[MONITOR] kết thúc thao tác kho");
     }
 }

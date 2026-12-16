@@ -9,15 +9,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class InMemoryProductRepository implements ProductRepository {
 
+    private static final Logger log = LoggerFactory.getLogger(InMemoryProductRepository.class);
+
     private final Map<String, Product> store = new LinkedHashMap<>();
 
     public InMemoryProductRepository() {
-        System.out.println("[InMemoryProductRepository] constructor");
+        log.info("constructor");
     }
 
     @PostConstruct
@@ -25,12 +29,12 @@ public class InMemoryProductRepository implements ProductRepository {
         save(new Product("TP001", "Sữa tươi Vinamilk", ProductType.FOOD, 12, new BigDecimal("32000")));
         save(new Product("SS001", "Bát sứ Minh Long", ProductType.CROCKERY, 60, new BigDecimal("45000")));
         save(new Product("DM001", "Nồi cơm điện", ProductType.ELECTRONICS, 2, new BigDecimal("1290000")));
-        System.out.println("[InMemoryProductRepository] Đã nạp " + store.size() + " sản phẩm mẫu");
+        log.info("Đã nạp {} sản phẩm mẫu", store.size());
     }
 
     @PreDestroy
     void shutdown() {
-        System.out.println("[InMemoryProductRepository] Đóng kho dữ liệu, " + store.size() + " sản phẩm");
+        log.info("Đóng kho dữ liệu, {} sản phẩm", store.size());
     }
 
     @Override
