@@ -1,5 +1,6 @@
 package com.minimarket.service;
 
+import com.minimarket.dto.ProductListItem;
 import com.minimarket.entity.Crockery;
 import com.minimarket.entity.Electronics;
 import com.minimarket.entity.Food;
@@ -53,6 +54,20 @@ public class ProductService {
         Sort sort = Sort.by(direction, sortField).and(Sort.by("id"));
         PageRequest pageRequest = PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), sort);
         return foodRepository.findAll(Example.of(Food.probe(name), matcher), pageRequest);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductListItem> listWithCategory() {
+        return productRepository.findAll().stream()
+                .map(p -> new ProductListItem(p.getCode(), p.getName(), p.getCategory().getName()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductListItem> listWithCategoryGraph() {
+        return productRepository.findAllWithCategoryGraph().stream()
+                .map(p -> new ProductListItem(p.getCode(), p.getName(), p.getCategory().getName()))
+                .toList();
     }
 
     @Transactional

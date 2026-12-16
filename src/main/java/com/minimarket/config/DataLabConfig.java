@@ -37,7 +37,8 @@ public class DataLabConfig {
         f.setDataSource(ds);
         f.setPackagesToScan("com.minimarket.entity");
         f.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
-        f.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", ddlAuto(), "hibernate.show_sql", "true"));
+        f.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", ddlAuto(), "hibernate.show_sql", "true",
+                "hibernate.generate_statistics", "true"));
         return f;
     }
 

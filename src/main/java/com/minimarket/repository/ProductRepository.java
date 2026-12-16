@@ -1,6 +1,7 @@
 package com.minimarket.repository;
 
 import com.minimarket.dto.CategoryStockReport;
+import com.minimarket.dto.ProductListItem;
 import com.minimarket.dto.ProductSummary;
 import com.minimarket.entity.Product;
 import java.math.BigDecimal;
@@ -12,6 +13,7 @@ import org.springframework.data.domain.ScrollPosition;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Window;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -46,6 +48,22 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             group by c.name
             order by c.name""")
     List<CategoryStockReport> stockReportByCategory();
+
+    @Query("select p from Product p join fetch p.category")
+    List<Product> findAllJoinFetchCategory();
+
+    @EntityGraph(attributePaths = "category")
+    @Query("select p from Product p")
+    List<Product> findAllWithCategoryGraph();
+
+    @Query("""
+            select new com.minimarket.dto.ProductListItem(p.code, p.name, c.name)
+            from Product p join p.category c
+            order by p.code""")
+    List<ProductListItem> findAllListItems();
+
+    @EntityGraph(attributePaths = "category")
+    Page<Product> findByQuantityGreaterThan(int min, Pageable pageable);
 
     List<Product> findByCategoryName(String name);
 
