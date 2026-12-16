@@ -1,5 +1,7 @@
 package com.minimarket.repository;
 
+import com.minimarket.dto.CategoryStockReport;
+import com.minimarket.dto.ProductSummary;
 import com.minimarket.entity.Product;
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,6 +36,16 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Slice<Product> findByNameContainingIgnoreCase(String keyword, Pageable pageable);
 
     Window<Product> findFirst5ByOrderByIdAsc(ScrollPosition position);
+
+    List<ProductSummary> findByQuantityLessThan(int threshold);
+
+    @Query("""
+            select new com.minimarket.dto.CategoryStockReport(
+                c.name, count(p), sum(p.quantity), sum(p.price * p.quantity))
+            from Product p join p.category c
+            group by c.name
+            order by c.name""")
+    List<CategoryStockReport> stockReportByCategory();
 
     List<Product> findByCategoryName(String name);
 

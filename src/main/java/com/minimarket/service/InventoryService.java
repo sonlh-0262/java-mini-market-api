@@ -1,9 +1,11 @@
 package com.minimarket.service;
 
 import com.minimarket.aspect.Audited;
+import com.minimarket.dto.CategoryStockReport;
 import com.minimarket.entity.Product;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.ProductRepository;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,6 +55,17 @@ public class InventoryService {
             notifier.lowStock(product);
         }
         return product;
+    }
+
+    public List<String> stockReport() {
+        return productRepository.stockReportByCategory().stream()
+                .map(InventoryService::formatLine)
+                .toList();
+    }
+
+    private static String formatLine(CategoryStockReport row) {
+        return "%s | %d | %d | %s".formatted(row.categoryName(), row.productCount(),
+                row.totalQuantity(), row.stockValue().toPlainString());
     }
 
     public void exportBatch(Map<String, Integer> items) {

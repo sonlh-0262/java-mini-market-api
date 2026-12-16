@@ -25,3 +25,19 @@
 
 - Mỗi lần lấy 5 dòng, từ lần thứ hai có điều kiện `where id > ?`; không có `offset` và không có câu `count`.
 - Phù hợp xuất file hoặc đồng bộ dữ liệu lớn, không dùng để nhảy tới một trang bất kỳ.
+
+## Báo cáo tồn kho bằng projection
+
+- `ProductRepository.findByQuantityLessThan(int)` trả `ProductSummary` (interface projection đóng). SQL chỉ chọn 4 cột: `select p1_0.code,p1_0.name,p1_0.price,p1_0.quantity from products p1_0 where p1_0.quantity<?`, không có `exp_date`, `producer`.
+- `ProductRepository.stockReportByCategory()` dùng constructor expression `new com.minimarket.dto.CategoryStockReport(c.name, count(p), sum(p.quantity), sum(p.price * p.quantity))`. `count` và `sum` của số nguyên trả `Long`, `sum` của `BigDecimal` trả `BigDecimal`.
+- `InventoryService.stockReport()` trả mỗi danh mục một dòng `tên | số SP | tổng SL | giá trị`.
+
+Đối chiếu với fixture `m2-12` trên MySQL 8.4.13 (`DataLabApp` và câu `group by` chạy trực tiếp trong MySQL cho cùng kết quả):
+
+| Danh mục | Số SP | Tổng SL | Giá trị tồn |
+|---|---|---|---|
+| Điện máy | 3 | 24 | 13880000.00 |
+| Đồ sứ | 4 | 208 | 9360000.00 |
+| Thực phẩm | 5 | 285 | 3719000.00 |
+
+Thứ tự dòng phụ thuộc collation: MySQL `utf8mb4_0900_ai_ci` xếp "Đ" như "D", H2 xếp theo mã ký tự. Test so khớp theo tên, không theo vị trí.
