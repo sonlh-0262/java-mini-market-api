@@ -1,0 +1,14 @@
+target/
+.idea/
+*.iml
+.vscode/
+*.tmp
+*.log
+
+# DB local & secret
+*.db
+*.mv.db
+*.trace.db
+.env
+application-local.yml
+application-local.properties
