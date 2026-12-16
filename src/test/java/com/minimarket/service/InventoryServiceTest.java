@@ -13,6 +13,11 @@ import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +30,7 @@ class InventoryServiceTest {
     @BeforeEach
     void setUp() {
         repo.save(new Product("TP001", "Sữa tươi Vinamilk", ProductType.FOOD, 12, new BigDecimal("32000")));
+        repo.save(new Product("SS001", "Bát sứ Minh Long", ProductType.CROCKERY, 60, new BigDecimal("45000")));
     }
 
     @Test
@@ -50,5 +56,36 @@ class InventoryServiceTest {
         service.exportStock("TP001", 10);
 
         assertEquals(List.of("TP001"), alerts.stream().map(Product::getCode).toList());
+    }
+
+    @Test
+    void concurrentExportsNeverExceedStock() throws Exception {
+        int threads = 10;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        List<Future<Boolean>> results = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            results.add(pool.submit(() -> {
+                start.await();
+                try {
+                    service.exportStock("SS001", 10);
+                    return true;
+                } catch (BusinessException e) {
+                    return false;
+                }
+            }));
+        }
+        start.countDown();
+        pool.shutdown();
+        assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+
+        int succeeded = 0;
+        for (Future<Boolean> result : results) {
+            if (result.get()) {
+                succeeded++;
+            }
+        }
+        assertEquals(6, succeeded);
+        assertEquals(0, repo.findByCode("SS001").orElseThrow().getQuantity());
     }
 }

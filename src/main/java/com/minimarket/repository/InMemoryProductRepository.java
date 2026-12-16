@@ -5,6 +5,7 @@ import com.minimarket.entity.ProductType;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +19,7 @@ public class InMemoryProductRepository implements ProductRepository {
 
     private static final Logger log = LoggerFactory.getLogger(InMemoryProductRepository.class);
 
-    private final Map<String, Product> store = new LinkedHashMap<>();
+    private final Map<String, Product> store = Collections.synchronizedMap(new LinkedHashMap<>());
 
     public InMemoryProductRepository() {
         log.info("constructor");
@@ -39,7 +40,9 @@ public class InMemoryProductRepository implements ProductRepository {
 
     @Override
     public List<Product> findAll() {
-        return List.copyOf(store.values());
+        synchronized (store) {
+            return List.copyOf(store.values());
+        }
     }
 
     @Override

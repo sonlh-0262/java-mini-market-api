@@ -28,7 +28,7 @@ public class InventoryService {
     }
 
     @Audited(action = "IMPORT")
-    public Product importStock(String code, int qty) {
+    public synchronized Product importStock(String code, int qty) {
         if (qty <= 0) {
             throw new BusinessException("inventory.import.qty-positive");
         }
@@ -38,7 +38,7 @@ public class InventoryService {
     }
 
     @Audited(action = "EXPORT")
-    public Product exportStock(String code, int qty) {
+    public synchronized Product exportStock(String code, int qty) {
         if (qty <= 0) {
             throw new BusinessException("inventory.export.qty-positive");
         }
