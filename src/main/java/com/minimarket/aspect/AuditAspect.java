@@ -30,15 +30,19 @@ public class AuditAspect {
 
     @Around("@annotation(audited) && args(code, qty)")
     public Object audit(ProceedingJoinPoint pjp, Audited audited, String code, int qty) throws Throwable {
-        int before = productRepository.findByCode(code).map(Product::getQuantity).orElse(-1);
+        int before = currentQuantity(code);
         try {
-            Product result = (Product) pjp.proceed();
-            record(audited.action(), code, qty, before, result.getQuantity(), "SUCCESS");
+            Object result = pjp.proceed();
+            record(audited.action(), code, qty, before, currentQuantity(code), "SUCCESS");
             return result;
         } catch (RuntimeException ex) {
             record(audited.action(), code, qty, before, before, "FAILED: " + ex.getMessage());
             throw ex;
         }
+    }
+
+    private int currentQuantity(String code) {
+        return productRepository.findByCode(code).map(Product::getQuantity).orElse(-1);
     }
 
     private void record(String action, String code, int qty, int before, int after, String outcome) {

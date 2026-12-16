@@ -24,7 +24,10 @@ class AuditAspectTest {
 
     @BeforeEach
     void setUp() {
-        ctx = new AnnotationConfigApplicationContext(AppConfig.class);
+        ctx = new AnnotationConfigApplicationContext();
+        ctx.register(AppConfig.class);
+        ctx.registerBean(StockReservation.class);
+        ctx.refresh();
         inventoryService = ctx.getBean(InventoryService.class);
         productService = ctx.getBean(ProductService.class);
         auditLog = ctx.getBean(AuditLog.class);
@@ -75,6 +78,32 @@ class AuditAspectTest {
         List<AuditEntry> entries = auditLog.findAll();
         assertEquals(1, entries.size());
         assertEntry(entries.get(0), "EXPORT", "TP001", 1, 12, 11, "SUCCESS");
+    }
+
+    @Test
+    void auditedMethodNotReturningProductIsRecordedWithoutClassCast() {
+        boolean reserved = ctx.getBean(StockReservation.class).reserve("TP001", 2);
+
+        assertTrue(reserved);
+        List<AuditEntry> entries = auditLog.findAll();
+        assertEquals(2, entries.size());
+        assertEntry(entries.get(0), "EXPORT", "TP001", 2, 12, 10, "SUCCESS");
+        assertEntry(entries.get(1), "RESERVE", "TP001", 2, 12, 10, "SUCCESS");
+    }
+
+    static class StockReservation {
+
+        private final InventoryService inventoryService;
+
+        StockReservation(InventoryService inventoryService) {
+            this.inventoryService = inventoryService;
+        }
+
+        @Audited(action = "RESERVE")
+        public boolean reserve(String code, int qty) {
+            inventoryService.exportStock(code, qty);
+            return true;
+        }
     }
 
     private void assertEntry(AuditEntry entry, String action, String code, int qty,
