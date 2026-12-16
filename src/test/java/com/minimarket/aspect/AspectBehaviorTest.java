@@ -10,6 +10,8 @@ import com.minimarket.config.AppConfig;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
 import java.util.Map;
+import java.util.NoSuchElementException;
+import org.aspectj.lang.annotation.AfterThrowing;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.junit.jupiter.api.AfterEach;
@@ -24,16 +26,19 @@ class AspectBehaviorTest {
     private InventoryService inventoryService;
     private ProductService productService;
     private StockChangeCounter counter;
+    private StockFailureCounter failures;
 
     @BeforeEach
     void setUp() {
         ctx = new AnnotationConfigApplicationContext();
         ctx.register(AppConfig.class);
         ctx.registerBean(StockChangeCounter.class);
+        ctx.registerBean(StockFailureCounter.class);
         ctx.refresh();
         inventoryService = ctx.getBean(InventoryService.class);
         productService = ctx.getBean(ProductService.class);
         counter = ctx.getBean(StockChangeCounter.class);
+        failures = ctx.getBean(StockFailureCounter.class);
     }
 
     @AfterEach
@@ -81,6 +86,28 @@ class AspectBehaviorTest {
         assertEquals(0, counter.calls);
         assertEquals(11, productService.getByCode("TP001").getQuantity());
         assertEquals(58, productService.getByCode("SS001").getQuantity());
+    }
+
+    @Test
+    void failureAdviceRunsForEveryRuntimeException() {
+        assertThrows(IllegalStateException.class, () -> inventoryService.exportStock("SS001", 100));
+        assertThrows(NoSuchElementException.class, () -> inventoryService.exportStock("XX999", 1));
+        assertThrows(IllegalArgumentException.class, () -> inventoryService.exportStock("TP001", 0));
+
+        assertEquals(3, failures.calls);
+        assertEquals(60, productService.getByCode("SS001").getQuantity());
+        assertEquals(12, productService.getByCode("TP001").getQuantity());
+    }
+
+    @Aspect
+    static class StockFailureCounter {
+
+        int calls;
+
+        @AfterThrowing(pointcut = "com.minimarket.aspect.CommonPointcuts.stockChange()", throwing = "ex")
+        void count(RuntimeException ex) {
+            calls++;
+        }
     }
 
     @Aspect

@@ -29,7 +29,7 @@ public class StockLoggingAspect {
     }
 
     @AfterThrowing(pointcut = "com.minimarket.aspect.CommonPointcuts.stockChange()", throwing = "ex")
-    public void logFailure(JoinPoint jp, IllegalStateException ex) {
+    public void logFailure(JoinPoint jp, RuntimeException ex) {
         log.warn("Thất bại {}: {}", jp.getSignature().getName(), ex.getMessage());
     }
 
