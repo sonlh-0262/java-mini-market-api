@@ -14,6 +14,7 @@ import com.minimarket.entity.ProductType;
 import com.minimarket.entity.Supplier;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.fixtures.M2Fixture;
+import com.minimarket.service.ProductService;
 import java.math.BigDecimal;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -39,7 +41,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = TestDataLabConfig.class)
+@ContextConfiguration(classes = {TestDataLabConfig.class, ProductService.class})
 class JpaMappingTest {
 
     @Autowired
@@ -50,6 +52,9 @@ class JpaMappingTest {
 
     @Autowired
     private SupplierRepository supplierRepository;
+
+    @Autowired
+    private ProductService productService;
 
     @Autowired
     private DataSource dataSource;
@@ -193,9 +198,68 @@ class JpaMappingTest {
         assertEquals(3, categoryRepository.count());
     }
 
+    @Test
+    void searchMatchesProductNameOrCategoryName() {
+        Page<Product> byProduct = productRepository.search("Sữa", PageRequest.of(0, 10));
+        Page<Product> byCategory = productRepository.search("Điện", PageRequest.of(0, 10));
+
+        assertEquals(Set.of("TP001", "TP005"), codes(byProduct));
+        assertEquals(Set.of("DM001", "DM002", "DM003"), codes(byCategory));
+    }
+
+    @Test
+    void lowStockNativeUsesCountQueryForPaging() {
+        Page<Product> page = productRepository.findLowStockNative(10, PageRequest.of(0, 2));
+
+        assertEquals(List.of("DM001", "TP005"), page.getContent().stream().map(Product::getCode).toList());
+        assertEquals(4, page.getTotalElements());
+    }
+
+    @Test
+    void increasePriceUpdatesWholeCategoryInOneStatement() {
+        Long electronicsId = categoryId("Điện máy");
+
+        int updated = productService.increasePrice(electronicsId, 10);
+
+        assertEquals(3, updated);
+        assertEquals(0, new BigDecimal("1419000").compareTo(price("DM001")));
+        assertEquals(0, new BigDecimal("495000").compareTo(price("DM002")));
+        assertEquals(0, new BigDecimal("715000").compareTo(price("DM003")));
+        assertEquals(0, new BigDecimal("32000").compareTo(price("TP001")));
+    }
+
+    @Test
+    void increasePriceRejectsNonPositiveResultingPrice() {
+        Long electronicsId = categoryId("Điện máy");
+
+        var ex = assertThrows(BusinessException.class, () -> productService.increasePrice(electronicsId, -100));
+
+        assertEquals("product.price.positive", ex.getKey());
+        assertEquals(0, new BigDecimal("1290000").compareTo(price("DM001")));
+    }
+
+    @Test
+    void modifyingQueryOutsideTransactionIsRejected() {
+        Long electronicsId = categoryId("Điện máy");
+
+        var ex = assertThrows(InvalidDataAccessApiUsageException.class,
+                () -> productRepository.increasePrice(electronicsId, new BigDecimal("1.10")));
+
+        assertTrue(ex.getMessage().contains("No active transaction for update or delete query"), ex.getMessage());
+        assertEquals(0, new BigDecimal("1290000").compareTo(price("DM001")));
+    }
+
     private Long categoryId(String name) {
         return categoryRepository.findAll().stream()
                 .filter(c -> c.getName().equals(name)).findFirst().orElseThrow().getId();
+    }
+
+    private BigDecimal price(String code) {
+        return productRepository.findByCodeIgnoreCase(code).orElseThrow().getPrice();
+    }
+
+    private static Set<String> codes(Page<Product> page) {
+        return Set.copyOf(page.getContent().stream().map(Product::getCode).toList());
     }
 
     private static String findTable(DatabaseMetaData metadata, String name) throws SQLException {

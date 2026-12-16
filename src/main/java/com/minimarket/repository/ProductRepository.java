@@ -1,6 +1,7 @@
 package com.minimarket.repository;
 
 import com.minimarket.entity.Product;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -9,6 +10,7 @@ import org.springframework.data.domain.ScrollPosition;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Window;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -36,4 +38,17 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findByCategoryName(String name);
 
     Page<Product> findByCategoryId(Long categoryId, Pageable pageable);
+
+    @Query("select p from Product p join p.category c "
+            + "where p.name like %:keyword% or c.name like %:keyword%")
+    Page<Product> search(@Param("keyword") String keyword, Pageable pageable);
+
+    @Query(value = "select * from products where quantity < :threshold order by quantity",
+            countQuery = "select count(*) from products where quantity < :threshold",
+            nativeQuery = true)
+    Page<Product> findLowStockNative(@Param("threshold") int threshold, Pageable pageable);
+
+    @Modifying(clearAutomatically = true)
+    @Query("update Product p set p.price = p.price * :factor where p.category.id = :categoryId")
+    int increasePrice(@Param("categoryId") Long categoryId, @Param("factor") BigDecimal factor);
 }

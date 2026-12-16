@@ -8,6 +8,7 @@ import com.minimarket.entity.ProductType;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.ExampleMatcher;
@@ -15,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ProductService {
@@ -51,6 +53,15 @@ public class ProductService {
         Sort sort = Sort.by(direction, sortField).and(Sort.by("id"));
         PageRequest pageRequest = PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), sort);
         return foodRepository.findAll(Example.of(Food.probe(name), matcher), pageRequest);
+    }
+
+    @Transactional
+    public int increasePrice(Long categoryId, int percent) {
+        if (percent <= -100) {
+            throw new BusinessException("product.price.positive");
+        }
+        BigDecimal factor = BigDecimal.ONE.add(BigDecimal.valueOf(percent, 2));
+        return productRepository.increasePrice(categoryId, factor);
     }
 
     static Class<? extends Product> entityClass(ProductType type) {
