@@ -32,4 +32,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Slice<Product> findByNameContainingIgnoreCase(String keyword, Pageable pageable);
 
     Window<Product> findFirst5ByOrderByIdAsc(ScrollPosition position);
+
+    List<Product> findByCategoryName(String name);
+
+    Page<Product> findByCategoryId(Long categoryId, Pageable pageable);
 }

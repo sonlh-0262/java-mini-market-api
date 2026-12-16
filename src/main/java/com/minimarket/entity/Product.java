@@ -111,4 +111,8 @@ public abstract class Product {
     public Category getCategory() {
         return category;
     }
+
+    void setCategory(Category category) {
+        this.category = category;
+    }
 }

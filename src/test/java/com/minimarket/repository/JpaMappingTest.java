@@ -11,11 +11,17 @@ import com.minimarket.entity.Electronics;
 import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
 import com.minimarket.entity.ProductType;
+import com.minimarket.entity.Supplier;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.fixtures.M2Fixture;
 import java.math.BigDecimal;
+import java.sql.DatabaseMetaData;
+import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +29,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -79,6 +88,23 @@ class JpaMappingTest {
     }
 
     @Test
+    void schemaHasForeignKeyAndJoinTables() throws SQLException {
+        try (var connection = dataSource.getConnection()) {
+            var metadata = connection.getMetaData();
+            List<String> foreignKeyTables = new ArrayList<>();
+            try (var keys = metadata.getImportedKeys(connection.getCatalog(), null, findTable(metadata, "products"))) {
+                while (keys.next()) {
+                    foreignKeyTables.add(keys.getString("PKTABLE_NAME").toLowerCase());
+                }
+            }
+            assertTrue(foreignKeyTables.contains("categories"));
+            assertTrue(foreignKeyTables.contains("suppliers"));
+            assertFalse(findTable(metadata, "supplier_categories").isEmpty());
+            assertFalse(findTable(metadata, "supplier_phones").isEmpty());
+        }
+    }
+
+    @Test
     void subclassesReportTypeAndVat() {
         Product milk = productRepository.findByCodeIgnoreCase("TP001").orElseThrow();
         Product cooker = productRepository.findByCodeIgnoreCase("DM001").orElseThrow();
@@ -101,5 +127,85 @@ class JpaMappingTest {
 
         assertFalse(productRepository.existsByCode("TP099"));
         assertEquals(12, productRepository.count());
+    }
+
+    @Test
+    void categoryAddProductSetsOwningSide() {
+        Long categoryId = tx.execute(status -> {
+            Category drinks = categoryRepository.save(new Category("Đồ uống", "Nước giải khát"));
+            drinks.addProduct(new Food("TP099", "Nước cam", 10, new BigDecimal("20000"), drinks,
+                    LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), null));
+            productRepository.saveAll(drinks.getProducts());
+            return drinks.getId();
+        });
+
+        tx.executeWithoutResult(status -> {
+            Category drinks = categoryRepository.findById(categoryId).orElseThrow();
+            assertEquals("Nước giải khát", drinks.getDescription());
+            assertEquals(List.of("TP099"), drinks.getProducts().stream().map(Product::getCode).toList());
+            assertEquals(drinks, drinks.getProducts().getFirst().getCategory());
+        });
+    }
+
+    @Test
+    void supplierMapsPhonesCategoriesAndFoods() {
+        Long supplierId = tx.execute(status -> {
+            Supplier dairy = supplierRepository.findAll().stream()
+                    .filter(s -> s.getName().equals("Sữa Việt")).findFirst().orElseThrow();
+            dairy.getPhones().add("028-1111-0001");
+            dairy.getPhones().add("028-1111-0002");
+            dairy.getCategories().add(categoryRepository.findAll().stream()
+                    .filter(c -> c.getName().equals("Thực phẩm")).findFirst().orElseThrow());
+            return dairy.getId();
+        });
+
+        tx.executeWithoutResult(status -> {
+            Supplier dairy = supplierRepository.findById(supplierId).orElseThrow();
+            assertEquals(Set.of("028-1111-0001", "028-1111-0002"), dairy.getPhones());
+            assertEquals(1, dairy.getCategories().size());
+            assertEquals(Set.of("TP001", "TP005"),
+                    Set.copyOf(dairy.getFoods().stream().map(Food::getCode).toList()));
+        });
+    }
+
+    @Test
+    void findByCategoryNameAndPagedFindByCategoryId() {
+        assertEquals(5, productRepository.findByCategoryName("Thực phẩm").size());
+
+        Long foodId = categoryId("Thực phẩm");
+        Page<Product> page = productRepository.findByCategoryId(foodId, PageRequest.of(0, 2));
+
+        assertEquals(5, page.getTotalElements());
+        assertEquals(2, page.getContent().size());
+        assertEquals(3, page.getTotalPages());
+    }
+
+    @Test
+    void deletingCategoryWithProductsIsRejected() {
+        Category food = categoryRepository.findById(categoryId("Thực phẩm")).orElseThrow();
+
+        assertThrows(DataIntegrityViolationException.class, () -> tx.executeWithoutResult(status -> {
+            categoryRepository.delete(food);
+            categoryRepository.flush();
+        }));
+
+        assertEquals(12, productRepository.count());
+        assertEquals(3, categoryRepository.count());
+    }
+
+    private Long categoryId(String name) {
+        return categoryRepository.findAll().stream()
+                .filter(c -> c.getName().equals(name)).findFirst().orElseThrow().getId();
+    }
+
+    private static String findTable(DatabaseMetaData metadata, String name) throws SQLException {
+        try (var tables = metadata.getTables(null, null, "%", new String[] {"TABLE"})) {
+            while (tables.next()) {
+                if (tables.getString("TABLE_NAME").equalsIgnoreCase(name)) {
+                    return tables.getString("TABLE_NAME");
+                }
+            }
+        }
+        return "";
     }
 }
