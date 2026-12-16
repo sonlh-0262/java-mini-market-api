@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.exception.BusinessException;
+import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.fixtures.M2Fixture;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
@@ -14,6 +16,7 @@ import com.minimarket.repository.SupplierRepository;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
 import java.util.Map;
+import org.aspectj.lang.annotation.AfterThrowing;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.junit.jupiter.api.AfterEach;
@@ -28,18 +31,21 @@ class AspectBehaviorTest {
     private InventoryService inventoryService;
     private ProductService productService;
     private StockChangeCounter counter;
+    private StockFailureCounter failures;
 
     @BeforeEach
     void setUp() {
         ctx = new AnnotationConfigApplicationContext();
         ctx.register(AppConfig.class);
         ctx.registerBean(StockChangeCounter.class);
+        ctx.registerBean(StockFailureCounter.class);
         ctx.refresh();
         M2Fixture.load(ctx.getBean(ProductRepository.class), ctx.getBean(CategoryRepository.class),
                 ctx.getBean(SupplierRepository.class));
         inventoryService = ctx.getBean(InventoryService.class);
         productService = ctx.getBean(ProductService.class);
         counter = ctx.getBean(StockChangeCounter.class);
+        failures = ctx.getBean(StockFailureCounter.class);
     }
 
     @AfterEach
@@ -65,9 +71,11 @@ class AspectBehaviorTest {
 
     @Test
     void exportMoreThanStockStillThrowsAndKeepsData() {
-        var ex = assertThrows(IllegalStateException.class, () -> inventoryService.exportStock("SS001", 100));
+        var ex = assertThrows(BusinessException.class, () -> inventoryService.exportStock("SS001", 100));
 
-        assertEquals("Không đủ tồn kho SS001: còn 60, yêu cầu 100", ex.getMessage());
+        assertEquals("inventory.stock.insufficient", ex.getKey());
+        assertEquals("Không đủ tồn kho SS001: còn 60, yêu cầu 100",
+                ctx.getBean(ErrorMessageResolver.class).resolve(ex));
         assertEquals(60, productService.getByCode("SS001").getQuantity());
         assertEquals(1, counter.calls);
     }
@@ -87,6 +95,32 @@ class AspectBehaviorTest {
         assertEquals(0, counter.calls);
         assertEquals(11, productService.getByCode("TP001").getQuantity());
         assertEquals(58, productService.getByCode("SS001").getQuantity());
+    }
+
+    @Test
+    void failureAdviceRunsForEveryRuntimeException() {
+        assertKey("inventory.stock.insufficient", () -> inventoryService.exportStock("SS001", 100));
+        assertKey("product.not-found", () -> inventoryService.exportStock("XX999", 1));
+        assertKey("inventory.export.qty-positive", () -> inventoryService.exportStock("TP001", 0));
+
+        assertEquals(3, failures.calls);
+        assertEquals(60, productService.getByCode("SS001").getQuantity());
+        assertEquals(12, productService.getByCode("TP001").getQuantity());
+    }
+
+    private void assertKey(String key, Runnable call) {
+        assertEquals(key, assertThrows(BusinessException.class, call::run).getKey());
+    }
+
+    @Aspect
+    static class StockFailureCounter {
+
+        int calls;
+
+        @AfterThrowing(pointcut = "com.minimarket.aspect.CommonPointcuts.stockChange()", throwing = "ex")
+        void count(RuntimeException ex) {
+            calls++;
+        }
     }
 
     @Aspect

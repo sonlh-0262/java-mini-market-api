@@ -1,5 +1,6 @@
 package com.minimarket.entity;
 
+import com.minimarket.exception.BusinessException;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
 import jakarta.persistence.Entity;
@@ -14,7 +15,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.Locale;
-import java.util.Objects;
 
 @Entity
 @Table(name = "products")
@@ -45,18 +45,24 @@ public abstract class Product {
     }
 
     protected Product(String code, String name, int quantity, BigDecimal price, Category category) {
-        Objects.requireNonNull(code, "Mã sản phẩm không được để trống");
-        Objects.requireNonNull(name, "Tên sản phẩm không được để trống");
-        Objects.requireNonNull(price, "Đơn giá không được để trống");
-        Objects.requireNonNull(category, "Danh mục không được để trống");
+        requireNonNull(code, "product.code.required");
+        requireNonNull(name, "product.name.required");
+        requireNonNull(price, "product.price.required");
+        requireNonNull(category, "product.category.required");
         if (price.signum() <= 0) {
-            throw new IllegalArgumentException("Đơn giá phải > 0");
+            throw new BusinessException("product.price.positive");
         }
         this.code = normalizeCode(code);
         this.name = name;
         this.price = price;
         this.category = category;
         setQuantity(quantity);
+    }
+
+    private static void requireNonNull(Object value, String key) {
+        if (value == null) {
+            throw new BusinessException(key);
+        }
     }
 
     public static String normalizeCode(String code) {
@@ -87,7 +93,7 @@ public abstract class Product {
 
     public void setQuantity(int quantity) {
         if (quantity < 0) {
-            throw new IllegalArgumentException("Số lượng tồn phải >= 0");
+            throw new BusinessException("product.quantity.non-negative");
         }
         this.quantity = quantity;
     }

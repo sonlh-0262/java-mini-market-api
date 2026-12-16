@@ -2,6 +2,8 @@ package com.minimarket;
 
 import com.minimarket.aspect.AuditLog;
 import com.minimarket.config.AppConfig;
+import com.minimarket.exception.BusinessException;
+import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.fixtures.SampleDataSeeder;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
@@ -35,8 +37,8 @@ public class AopDemo {
             inventoryService.exportStock("TP001", 10);
             try {
                 inventoryService.exportStock("SS001", 100);
-            } catch (IllegalStateException e) {
-                System.out.println(e.getMessage());
+            } catch (BusinessException e) {
+                System.out.println(ctx.getBean(ErrorMessageResolver.class).resolve(e));
             }
         }
 
@@ -47,8 +49,8 @@ public class AopDemo {
             inventoryService.exportStock("TP001", 10);
             try {
                 inventoryService.exportStock("SS001", 100);
-            } catch (IllegalStateException e) {
-                System.out.println(e.getMessage());
+            } catch (BusinessException e) {
+                System.out.println(ctx.getBean(ErrorMessageResolver.class).resolve(e));
             }
             inventoryService.exportBatch(Map.of("TP001", 1, "SS001", 2));
         }
@@ -61,8 +63,8 @@ public class AopDemo {
             inventoryService.importStock("TP001", 5);
             try {
                 inventoryService.exportStock("SS001", 100);
-            } catch (IllegalStateException e) {
-                System.out.println(e.getMessage());
+            } catch (BusinessException e) {
+                System.out.println(ctx.getBean(ErrorMessageResolver.class).resolve(e));
             }
             inventoryService.exportStock("DM001", 1);
             productService.findAll();

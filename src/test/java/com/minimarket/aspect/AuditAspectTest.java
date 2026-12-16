@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.exception.BusinessException;
 import com.minimarket.fixtures.M2Fixture;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
@@ -28,7 +29,10 @@ class AuditAspectTest {
 
     @BeforeEach
     void setUp() {
-        ctx = new AnnotationConfigApplicationContext(AppConfig.class);
+        ctx = new AnnotationConfigApplicationContext();
+        ctx.register(AppConfig.class);
+        ctx.registerBean(StockReservation.class);
+        ctx.refresh();
         M2Fixture.load(ctx.getBean(ProductRepository.class), ctx.getBean(CategoryRepository.class),
                 ctx.getBean(SupplierRepository.class));
         inventoryService = ctx.getBean(InventoryService.class);
@@ -44,7 +48,7 @@ class AuditAspectTest {
     @Test
     void recordsImportFailedExportAndSuccessfulExportInOrder() {
         inventoryService.importStock("TP001", 5);
-        assertThrows(IllegalStateException.class, () -> inventoryService.exportStock("SS001", 100));
+        assertThrows(BusinessException.class, () -> inventoryService.exportStock("SS001", 100));
         inventoryService.exportStock("DM001", 1);
 
         List<AuditEntry> entries = auditLog.findAll();
@@ -81,6 +85,32 @@ class AuditAspectTest {
         List<AuditEntry> entries = auditLog.findAll();
         assertEquals(1, entries.size());
         assertEntry(entries.get(0), "EXPORT", "TP001", 1, 12, 11, "SUCCESS");
+    }
+
+    @Test
+    void auditedMethodNotReturningProductIsRecordedWithoutClassCast() {
+        boolean reserved = ctx.getBean(StockReservation.class).reserve("TP001", 2);
+
+        assertTrue(reserved);
+        List<AuditEntry> entries = auditLog.findAll();
+        assertEquals(2, entries.size());
+        assertEntry(entries.get(0), "EXPORT", "TP001", 2, 12, 10, "SUCCESS");
+        assertEntry(entries.get(1), "RESERVE", "TP001", 2, 12, 10, "SUCCESS");
+    }
+
+    static class StockReservation {
+
+        private final InventoryService inventoryService;
+
+        StockReservation(InventoryService inventoryService) {
+            this.inventoryService = inventoryService;
+        }
+
+        @Audited(action = "RESERVE")
+        public boolean reserve(String code, int qty) {
+            inventoryService.exportStock(code, qty);
+            return true;
+        }
     }
 
     private void assertEntry(AuditEntry entry, String action, String code, int qty,

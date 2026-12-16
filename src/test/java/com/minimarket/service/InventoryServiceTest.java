@@ -1,5 +1,6 @@
 package com.minimarket.service;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,7 +9,9 @@ import com.minimarket.config.DataLabConfig;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
+import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.CategoryRepository;
+import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -30,6 +33,9 @@ class InventoryServiceTest {
     private ProductRepository repo;
 
     @Autowired
+    private FoodRepository foodRepository;
+
+    @Autowired
     private CategoryRepository categoryRepository;
 
     private final List<Product> alerts = new ArrayList<>();
@@ -37,7 +43,7 @@ class InventoryServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new InventoryService(repo, alerts::add, 5);
+        service = new InventoryService(repo, new ProductService(repo, foodRepository), alerts::add, 5);
         Category food = categoryRepository.save(new Category("Thực phẩm"));
         repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
     }
@@ -52,9 +58,10 @@ class InventoryServiceTest {
 
     @Test
     void exportMoreThanStockIsRejected() {
-        var ex = assertThrows(IllegalStateException.class, () -> service.exportStock("TP001", 15));
+        var ex = assertThrows(BusinessException.class, () -> service.exportStock("TP001", 15));
 
-        assertEquals("Không đủ tồn kho TP001: còn 12, yêu cầu 15", ex.getMessage());
+        assertEquals("inventory.stock.insufficient", ex.getKey());
+        assertArrayEquals(new Object[] {"TP001", 12, 15}, ex.getArgs());
         assertEquals(12, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
         assertTrue(alerts.isEmpty());
     }

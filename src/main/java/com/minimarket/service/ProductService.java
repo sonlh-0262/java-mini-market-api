@@ -5,10 +5,10 @@ import com.minimarket.entity.Electronics;
 import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
 import com.minimarket.entity.ProductType;
+import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
 import java.util.List;
-import java.util.NoSuchElementException;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.ExampleMatcher;
 import org.springframework.data.domain.Page;
@@ -35,7 +35,7 @@ public class ProductService {
 
     public Product getByCode(String code) {
         return productRepository.findByCodeIgnoreCase(code)
-                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy sản phẩm " + code));
+                .orElseThrow(() -> new BusinessException("product.not-found", code));
     }
 
     public Page<Product> listByType(ProductType type, int page, int size, String sortField, Sort.Direction direction) {
