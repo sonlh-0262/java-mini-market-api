@@ -1,6 +1,7 @@
 package com.minimarket.aspect;
 
 import com.minimarket.entity.Product;
+import com.minimarket.exception.ErrorMessageResolver;
 import java.util.Arrays;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.After;
@@ -18,6 +19,12 @@ public class StockLoggingAspect {
 
     private static final Logger log = LoggerFactory.getLogger(StockLoggingAspect.class);
 
+    private final ErrorMessageResolver messageResolver;
+
+    public StockLoggingAspect(ErrorMessageResolver messageResolver) {
+        this.messageResolver = messageResolver;
+    }
+
     @Before("com.minimarket.aspect.CommonPointcuts.stockChange()")
     public void logCall(JoinPoint jp) {
         log.info("Gọi {} với {}", jp.getSignature().toShortString(), Arrays.toString(jp.getArgs()));
@@ -30,7 +37,7 @@ public class StockLoggingAspect {
 
     @AfterThrowing(pointcut = "com.minimarket.aspect.CommonPointcuts.stockChange()", throwing = "ex")
     public void logFailure(JoinPoint jp, RuntimeException ex) {
-        log.warn("Thất bại {}: {}", jp.getSignature().getName(), ex.getMessage());
+        log.warn("Thất bại {}: {}", jp.getSignature().getName(), messageResolver.resolve(ex));
     }
 
     @After("com.minimarket.aspect.CommonPointcuts.stockChange()")

@@ -7,10 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.exception.BusinessException;
+import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import org.aspectj.lang.annotation.AfterThrowing;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
@@ -64,9 +65,11 @@ class AspectBehaviorTest {
 
     @Test
     void exportMoreThanStockStillThrowsAndKeepsData() {
-        var ex = assertThrows(IllegalStateException.class, () -> inventoryService.exportStock("SS001", 100));
+        var ex = assertThrows(BusinessException.class, () -> inventoryService.exportStock("SS001", 100));
 
-        assertEquals("Không đủ tồn kho SS001: còn 60, yêu cầu 100", ex.getMessage());
+        assertEquals("inventory.stock.insufficient", ex.getKey());
+        assertEquals("Không đủ tồn kho SS001: còn 60, yêu cầu 100",
+                ctx.getBean(ErrorMessageResolver.class).resolve(ex));
         assertEquals(60, productService.getByCode("SS001").getQuantity());
         assertEquals(1, counter.calls);
     }
@@ -90,13 +93,17 @@ class AspectBehaviorTest {
 
     @Test
     void failureAdviceRunsForEveryRuntimeException() {
-        assertThrows(IllegalStateException.class, () -> inventoryService.exportStock("SS001", 100));
-        assertThrows(NoSuchElementException.class, () -> inventoryService.exportStock("XX999", 1));
-        assertThrows(IllegalArgumentException.class, () -> inventoryService.exportStock("TP001", 0));
+        assertKey("inventory.stock.insufficient", () -> inventoryService.exportStock("SS001", 100));
+        assertKey("product.not-found", () -> inventoryService.exportStock("XX999", 1));
+        assertKey("inventory.export.qty-positive", () -> inventoryService.exportStock("TP001", 0));
 
         assertEquals(3, failures.calls);
         assertEquals(60, productService.getByCode("SS001").getQuantity());
         assertEquals(12, productService.getByCode("TP001").getQuantity());
+    }
+
+    private void assertKey(String key, Runnable call) {
+        assertEquals(key, assertThrows(BusinessException.class, call::run).getKey());
     }
 
     @Aspect

@@ -1,9 +1,9 @@
 package com.minimarket.service;
 
 import com.minimarket.entity.Product;
+import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.ProductRepository;
 import java.util.List;
-import java.util.NoSuchElementException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -21,6 +21,6 @@ public class ProductService {
 
     public Product getByCode(String code) {
         return productRepository.findByCode(code)
-                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy sản phẩm " + code));
+                .orElseThrow(() -> new BusinessException("product.not-found", code));
     }
 }

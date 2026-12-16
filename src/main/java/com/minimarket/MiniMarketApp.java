@@ -2,6 +2,8 @@ package com.minimarket;
 
 import com.minimarket.config.AppConfig;
 import com.minimarket.config.SupplierDirectory;
+import com.minimarket.exception.BusinessException;
+import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
@@ -28,8 +30,8 @@ public class MiniMarketApp {
             inventoryService.exportStock("SS001", 15);
             try {
                 inventoryService.exportStock("SS001", 100);
-            } catch (IllegalStateException e) {
-                System.out.println(e);
+            } catch (BusinessException e) {
+                System.out.println(ctx.getBean(ErrorMessageResolver.class).resolve(e));
             }
 
             InventoryReport r1 = ctx.getBean(InventoryReport.class);

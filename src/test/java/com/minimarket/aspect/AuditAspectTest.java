@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.exception.BusinessException;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
 import java.util.List;
@@ -41,7 +42,7 @@ class AuditAspectTest {
     @Test
     void recordsImportFailedExportAndSuccessfulExportInOrder() {
         inventoryService.importStock("TP001", 5);
-        assertThrows(IllegalStateException.class, () -> inventoryService.exportStock("SS001", 100));
+        assertThrows(BusinessException.class, () -> inventoryService.exportStock("SS001", 100));
         inventoryService.exportStock("DM001", 1);
 
         List<AuditEntry> entries = auditLog.findAll();

@@ -1,11 +1,13 @@
 package com.minimarket.service;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.entity.Product;
 import com.minimarket.entity.ProductType;
+import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.InMemoryProductRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
@@ -18,7 +20,7 @@ class InventoryServiceTest {
 
     private final ProductRepository repo = new InMemoryProductRepository();
     private final List<Product> alerts = new ArrayList<>();
-    private final InventoryService service = new InventoryService(repo, alerts::add, 5);
+    private final InventoryService service = new InventoryService(repo, new ProductService(repo), alerts::add, 5);
 
     @BeforeEach
     void setUp() {
@@ -35,9 +37,10 @@ class InventoryServiceTest {
 
     @Test
     void exportMoreThanStockIsRejected() {
-        var ex = assertThrows(IllegalStateException.class, () -> service.exportStock("TP001", 15));
+        var ex = assertThrows(BusinessException.class, () -> service.exportStock("TP001", 15));
 
-        assertEquals("Không đủ tồn kho TP001: còn 12, yêu cầu 15", ex.getMessage());
+        assertEquals("inventory.stock.insufficient", ex.getKey());
+        assertArrayEquals(new Object[] {"TP001", 12, 15}, ex.getArgs());
         assertEquals(12, repo.findByCode("TP001").orElseThrow().getQuantity());
         assertTrue(alerts.isEmpty());
     }
