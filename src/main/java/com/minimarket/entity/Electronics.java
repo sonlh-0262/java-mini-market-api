@@ -1,5 +1,6 @@
 package com.minimarket.entity;
 
+import com.minimarket.exception.BusinessException;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
@@ -22,10 +23,10 @@ public class Electronics extends Product {
                        int warrantyMonths, double powerKw) {
         super(code, name, quantity, price, category);
         if (warrantyMonths < 0) {
-            throw new IllegalArgumentException("Bảo hành phải >= 0");
+            throw new BusinessException("electronics.warranty.non-negative");
         }
         if (powerKw < 0) {
-            throw new IllegalArgumentException("Công suất phải >= 0");
+            throw new BusinessException("electronics.power.non-negative");
         }
         this.warrantyMonths = warrantyMonths;
         this.powerKw = powerKw;

@@ -1,5 +1,6 @@
 package com.minimarket.entity;
 
+import com.minimarket.exception.BusinessException;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
@@ -30,7 +31,7 @@ public class Food extends Product {
                 LocalDate mfgDate, LocalDate expDate, Supplier supplier) {
         super(code, name, quantity, price, category);
         if (mfgDate != null && expDate != null && expDate.isBefore(mfgDate)) {
-            throw new IllegalArgumentException("Hạn dùng phải >= ngày sản xuất");
+            throw new BusinessException("food.exp-date.before-mfg-date");
         }
         this.mfgDate = mfgDate;
         this.expDate = expDate;
