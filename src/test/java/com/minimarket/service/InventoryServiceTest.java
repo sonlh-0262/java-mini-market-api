@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.DataLabConfig;
+import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
@@ -25,7 +25,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = DataLabConfig.class)
+@ContextConfiguration(classes = TestDataLabConfig.class)
 @Transactional
 class InventoryServiceTest {
 

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.fixtures.M2Fixture;
@@ -36,7 +37,7 @@ class AspectBehaviorTest {
     @BeforeEach
     void setUp() {
         ctx = new AnnotationConfigApplicationContext();
-        ctx.register(AppConfig.class);
+        ctx.register(AppConfig.class, TestDataLabConfig.class);
         ctx.registerBean(StockChangeCounter.class);
         ctx.registerBean(StockFailureCounter.class);
         ctx.refresh();

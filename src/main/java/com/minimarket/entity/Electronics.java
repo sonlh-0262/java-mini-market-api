@@ -37,6 +37,11 @@ public class Electronics extends Product {
         return ProductType.ELECTRONICS;
     }
 
+    @Override
+    public BigDecimal vatRate() {
+        return new BigDecimal("0.10");
+    }
+
     public Integer getWarrantyMonths() {
         return warrantyMonths;
     }

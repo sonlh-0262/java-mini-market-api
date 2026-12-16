@@ -3,7 +3,7 @@ package com.minimarket.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.DataLabConfig;
+import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Crockery;
 import com.minimarket.fixtures.M2Fixture;
@@ -23,7 +23,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = {DataLabConfig.class, ProductExportService.class})
+@ContextConfiguration(classes = {TestDataLabConfig.class, ProductExportService.class})
 @Transactional
 class ProductExportServiceTest {
 

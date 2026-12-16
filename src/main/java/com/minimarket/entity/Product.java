@@ -71,6 +71,12 @@ public abstract class Product {
 
     public abstract ProductType getType();
 
+    public abstract BigDecimal vatRate();
+
+    public BigDecimal vatAmount() {
+        return price.multiply(BigDecimal.valueOf(quantity)).multiply(vatRate());
+    }
+
     public Long getId() {
         return id;
     }

@@ -3,7 +3,7 @@ package com.minimarket.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.DataLabConfig;
+import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Crockery;
 import com.minimarket.exception.BusinessException;
@@ -32,7 +32,7 @@ class InventoryServiceConcurrencyTest {
 
     @BeforeEach
     void setUp() {
-        ctx = new AnnotationConfigApplicationContext(DataLabConfig.class);
+        ctx = new AnnotationConfigApplicationContext(TestDataLabConfig.class);
         repo = ctx.getBean(ProductRepository.class);
         ProductService productService = new ProductService(repo, ctx.getBean(FoodRepository.class));
         service = new InventoryService(repo, productService, product -> { }, 5);

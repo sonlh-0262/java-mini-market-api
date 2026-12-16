@@ -31,6 +31,11 @@ public class Crockery extends Product {
         return ProductType.CROCKERY;
     }
 
+    @Override
+    public BigDecimal vatRate() {
+        return new BigDecimal("0.10");
+    }
+
     public String getProducer() {
         return producer;
     }

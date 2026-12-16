@@ -2,6 +2,7 @@ package com.minimarket;
 
 import com.minimarket.aspect.AuditLog;
 import com.minimarket.config.AppConfig;
+import com.minimarket.config.DataLabConfig;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.fixtures.SampleDataSeeder;
@@ -18,7 +19,7 @@ public class AopDemo {
 
     public static void main(String[] args) {
         System.out.println("=== Bài 1 ===");
-        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class, DataLabConfig.class)) {
             seed(ctx);
             InventoryService inventoryService = ctx.getBean(InventoryService.class);
             ProductService productService = ctx.getBean(ProductService.class);
@@ -29,7 +30,7 @@ public class AopDemo {
         }
 
         System.out.println("=== Bài 2 ===");
-        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class, DataLabConfig.class)) {
             seed(ctx);
             InventoryService inventoryService = ctx.getBean(InventoryService.class);
             ProductService productService = ctx.getBean(ProductService.class);
@@ -43,7 +44,7 @@ public class AopDemo {
         }
 
         System.out.println("=== Bài 3 ===");
-        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class, DataLabConfig.class)) {
             seed(ctx);
             InventoryService inventoryService = ctx.getBean(InventoryService.class);
             inventoryService.exportStock("TP001", 10);
@@ -56,7 +57,7 @@ public class AopDemo {
         }
 
         System.out.println("=== Bài 4 ===");
-        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class, DataLabConfig.class)) {
             seed(ctx);
             InventoryService inventoryService = ctx.getBean(InventoryService.class);
             ProductService productService = ctx.getBean(ProductService.class);
@@ -72,7 +73,7 @@ public class AopDemo {
         }
 
         System.out.println("=== Bài 5 ===");
-        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class, DataLabConfig.class)) {
             seed(ctx);
             ctx.getBean(InventoryService.class).exportStock("TP001", 10);
         }

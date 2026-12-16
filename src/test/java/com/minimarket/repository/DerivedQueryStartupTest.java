@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.DataLabConfig;
+import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.entity.Product;
 import com.minimarket.entity.ProductType;
 import java.util.List;
@@ -23,7 +23,7 @@ class DerivedQueryStartupTest {
     @Test
     void misspelledPropertyStopsContext() {
         Exception ex = assertThrows(Exception.class,
-                () -> new AnnotationConfigApplicationContext(DataLabConfig.class, NameTypoConfig.class).close());
+                () -> new AnnotationConfigApplicationContext(TestDataLabConfig.class, NameTypoConfig.class).close());
 
         Throwable cause = NestedExceptionUtils.getMostSpecificCause(ex);
         assertInstanceOf(PropertyReferenceException.class, cause);
@@ -32,7 +32,7 @@ class DerivedQueryStartupTest {
 
     @Test
     void enumTypeIsNotEntityAttribute() {
-        try (var ctx = new AnnotationConfigApplicationContext(DataLabConfig.class, TypeCountConfig.class)) {
+        try (var ctx = new AnnotationConfigApplicationContext(TestDataLabConfig.class, TypeCountConfig.class)) {
             TypeCountRepository repository = ctx.getBean(TypeCountRepository.class);
 
             var ex = assertThrows(BadJpqlGrammarException.class, () -> repository.countByType(ProductType.FOOD));

@@ -1,6 +1,7 @@
 package com.minimarket;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.config.DataLabConfig;
 import com.minimarket.config.SupplierDirectory;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ErrorMessageResolver;
@@ -19,7 +20,7 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 public class MiniMarketApp {
 
     public static void main(String[] args) {
-        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class, DataLabConfig.class)) {
             new SampleDataSeeder(ctx.getBean(ProductRepository.class), ctx.getBean(CategoryRepository.class),
                     ctx.getBean(SupplierRepository.class)).seed();
             ProductService productService = ctx.getBean(ProductService.class);

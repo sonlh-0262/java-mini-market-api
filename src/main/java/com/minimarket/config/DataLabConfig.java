@@ -1,13 +1,12 @@
 package com.minimarket.config;
 
+import com.mysql.cj.jdbc.MysqlDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
@@ -21,10 +20,15 @@ public class DataLabConfig {
 
     @Bean
     public DataSource dataSource() {
-        return new EmbeddedDatabaseBuilder()
-                .setType(EmbeddedDatabaseType.H2)
-                .generateUniqueName(true)
-                .build();
+        var ds = new MysqlDataSource();
+        ds.setURL(System.getenv().getOrDefault("DB_URL", "jdbc:mysql://localhost:3306/minimarket"));
+        ds.setUser(System.getenv().getOrDefault("DB_USERNAME", "minimarket_app"));
+        ds.setPassword(System.getenv("DB_PASSWORD"));
+        return ds;
+    }
+
+    protected String ddlAuto() {
+        return "update";
     }
 
     @Bean
@@ -33,7 +37,7 @@ public class DataLabConfig {
         f.setDataSource(ds);
         f.setPackagesToScan("com.minimarket.entity");
         f.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
-        f.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", "create-drop", "hibernate.show_sql", "true"));
+        f.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", ddlAuto(), "hibernate.show_sql", "true"));
         return f;
     }
 
