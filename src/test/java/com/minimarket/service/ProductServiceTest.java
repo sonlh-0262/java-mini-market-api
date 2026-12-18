@@ -2,6 +2,7 @@ package com.minimarket.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.config.TestDataLabConfig;
@@ -10,6 +11,7 @@ import com.minimarket.entity.Crockery;
 import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
 import com.minimarket.entity.ProductType;
+import com.minimarket.exception.BusinessException;
 import com.minimarket.fixtures.M2Fixture;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
@@ -131,5 +133,41 @@ class ProductServiceTest {
 
         assertTrue(result.isEmpty());
         assertEquals(0, result.getTotalElements());
+    }
+
+    @Test
+    void getByCodeStripsSpacesAndIgnoresCase() {
+        assertEquals("TP001", productService.getByCode(" tp001 ").getCode());
+        assertEquals("TP001", productService.getByCode("TP001\t").getCode());
+    }
+
+    @Test
+    void getByCodeWithUnknownOrNullCodeThrowsNotFound() {
+        assertEquals("product.not-found",
+                assertThrows(BusinessException.class, () -> productService.getByCode(" XX999 ")).getKey());
+        assertEquals("product.not-found",
+                assertThrows(BusinessException.class, () -> productService.getByCode(null)).getKey());
+    }
+
+    @Test
+    void listByTypeCapsPageSize() {
+        Page<Product> result = productService.listByType(ProductType.FOOD, 0, 1000, "price", Sort.Direction.ASC);
+
+        assertEquals(ProductService.MAX_PAGE_SIZE, result.getSize());
+        assertEquals(5, result.getNumberOfElements());
+    }
+
+    @Test
+    void sortFieldOutsideWhitelistIsRejected() {
+        BusinessException byType = assertThrows(BusinessException.class,
+                () -> productService.listByType(ProductType.FOOD, 0, 2, "supplier", Sort.Direction.ASC));
+        BusinessException foods = assertThrows(BusinessException.class,
+                () -> productService.searchFoods(null, 0, 2, "expDate; drop", Sort.Direction.ASC));
+        BusinessException missing = assertThrows(BusinessException.class,
+                () -> productService.listByType(ProductType.FOOD, 0, 2, null, Sort.Direction.ASC));
+
+        assertEquals("product.sort.invalid", byType.getKey());
+        assertEquals("product.sort.invalid", foods.getKey());
+        assertEquals("product.sort.invalid", missing.getKey());
     }
 }

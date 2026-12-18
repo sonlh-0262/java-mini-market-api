@@ -4,6 +4,7 @@ import com.minimarket.entity.Category;
 import com.minimarket.entity.Crockery;
 import com.minimarket.entity.Electronics;
 import com.minimarket.entity.Food;
+import com.minimarket.entity.Product;
 import com.minimarket.entity.Supplier;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
@@ -26,16 +27,26 @@ public class SampleDataSeeder {
     }
 
     public void seed() {
-        if (productRepository.count() != 0) {
-            return;
-        }
-        Category food = categoryRepository.save(new Category("Thực phẩm"));
-        Category crockery = categoryRepository.save(new Category("Đồ sứ"));
-        Category electronics = categoryRepository.save(new Category("Điện máy"));
-        Supplier dairy = supplierRepository.save(new Supplier("Sữa Việt", "028-0000-0101", "sales@suaviet.local"));
-        Supplier grocery = supplierRepository.save(new Supplier("Tạp hóa Sài Gòn", "028-0000-0102", "order@taphoasg.local"));
+        productRepository.saveAll(fixture().stream()
+                .filter(p -> !productRepository.existsByCode(p.getCode()))
+                .toList());
+    }
 
-        productRepository.saveAll(List.of(
+    public void resetQuantities() {
+        fixture().forEach(f -> productRepository.findByCode(f.getCode()).ifPresent(p -> {
+            p.setQuantity(f.getQuantity());
+            productRepository.save(p);
+        }));
+    }
+
+    private List<Product> fixture() {
+        Category food = category("Thực phẩm");
+        Category crockery = category("Đồ sứ");
+        Category electronics = category("Điện máy");
+        Supplier dairy = supplier("Sữa Việt", "028-0000-0101", "sales@suaviet.local");
+        Supplier grocery = supplier("Tạp hóa Sài Gòn", "028-0000-0102", "order@taphoasg.local");
+
+        return List.of(
                 new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food,
                         LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 15), dairy),
                 new Food("TP002", "Bánh mì sandwich", 30, new BigDecimal("25000"), food,
@@ -56,6 +67,16 @@ public class SampleDataSeeder {
                         "Bát Tràng", LocalDate.of(2026, 10, 15)),
                 new Electronics("DM001", "Nồi cơm điện", 2, new BigDecimal("1290000"), electronics, 12, 0.7),
                 new Electronics("DM002", "Ấm siêu tốc", 15, new BigDecimal("450000"), electronics, 12, 1.8),
-                new Electronics("DM003", "Quạt điện", 7, new BigDecimal("650000"), electronics, 24, 0.05)));
+                new Electronics("DM003", "Quạt điện", 7, new BigDecimal("650000"), electronics, 24, 0.05));
+    }
+
+    private Category category(String name) {
+        return categoryRepository.findByName(name)
+                .orElseGet(() -> categoryRepository.save(new Category(name)));
+    }
+
+    private Supplier supplier(String name, String phone, String email) {
+        return supplierRepository.findFirstByName(name)
+                .orElseGet(() -> supplierRepository.save(new Supplier(name, phone, email)));
     }
 }

@@ -21,8 +21,10 @@ public class MiniMarketApp {
 
     public static void main(String[] args) {
         try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class, DataLabConfig.class)) {
-            new SampleDataSeeder(ctx.getBean(ProductRepository.class), ctx.getBean(CategoryRepository.class),
-                    ctx.getBean(SupplierRepository.class)).seed();
+            SampleDataSeeder seeder = new SampleDataSeeder(ctx.getBean(ProductRepository.class),
+                    ctx.getBean(CategoryRepository.class), ctx.getBean(SupplierRepository.class));
+            seeder.seed();
+            seeder.resetQuantities();
             ProductService productService = ctx.getBean(ProductService.class);
             productService.findAll().forEach(p -> System.out.printf("%-6s | %-20s | %3d%n",
                     p.getCode(), p.getName(), p.getQuantity()));

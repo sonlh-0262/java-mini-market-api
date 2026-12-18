@@ -11,6 +11,7 @@ import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.ExampleMatcher;
 import org.springframework.data.domain.Page;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductService {
 
     static final int MAX_PAGE_SIZE = 100;
+    static final Set<String> SORT_FIELDS = Set.of("code", "name", "price", "quantity");
 
     private final ProductRepository productRepository;
     private final FoodRepository foodRepository;
@@ -37,13 +39,12 @@ public class ProductService {
     }
 
     public Product getByCode(String code) {
-        return productRepository.findByCodeIgnoreCase(code)
+        return productRepository.findByNormalizedCode(code)
                 .orElseThrow(() -> new BusinessException("product.not-found", code));
     }
 
     public Page<Product> listByType(ProductType type, int page, int size, String sortField, Sort.Direction direction) {
-        Sort sort = Sort.by(direction, sortField).and(Sort.by("id"));
-        return productRepository.findByEntityType(entityClass(type), PageRequest.of(page, size, sort));
+        return productRepository.findByEntityType(entityClass(type), pageRequest(page, size, sortField, direction));
     }
 
     public Page<Food> searchFoods(String name, int page, int size, String sortField, Sort.Direction direction) {
@@ -51,9 +52,8 @@ public class ProductService {
                 .withIgnoreNullValues()
                 .withIgnorePaths("quantity")
                 .withMatcher("name", m -> m.contains().ignoreCase());
-        Sort sort = Sort.by(direction, sortField).and(Sort.by("id"));
-        PageRequest pageRequest = PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), sort);
-        return foodRepository.findAll(Example.of(Food.probe(name), matcher), pageRequest);
+        return foodRepository.findAll(Example.of(Food.probe(name), matcher),
+                pageRequest(page, size, sortField, direction));
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +77,14 @@ public class ProductService {
         }
         BigDecimal factor = BigDecimal.ONE.add(BigDecimal.valueOf(percent, 2));
         return productRepository.increasePrice(categoryId, factor);
+    }
+
+    private static PageRequest pageRequest(int page, int size, String sortField, Sort.Direction direction) {
+        if (sortField == null || !SORT_FIELDS.contains(sortField)) {
+            throw new BusinessException("product.sort.invalid", sortField);
+        }
+        Sort sort = Sort.by(direction, sortField).and(Sort.by("id"));
+        return PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), sort);
     }
 
     static Class<? extends Product> entityClass(ProductType type) {

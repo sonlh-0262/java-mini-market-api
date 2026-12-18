@@ -62,6 +62,15 @@ class AuditAspectTest {
     }
 
     @Test
+    void codeWithSpacesAndLowerCaseIsAuditedWithRealStock() {
+        inventoryService.exportStock(" tp001 ", 1);
+
+        List<AuditEntry> entries = auditLog.findAll();
+        assertEquals(1, entries.size());
+        assertEntry(entries.get(0), "EXPORT", " tp001 ", 1, 12, 11, "SUCCESS");
+    }
+
+    @Test
     void readOnlyCallCreatesNoEntry() {
         productService.findAll();
 

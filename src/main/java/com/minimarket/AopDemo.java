@@ -80,7 +80,9 @@ public class AopDemo {
     }
 
     private static void seed(ApplicationContext ctx) {
-        new SampleDataSeeder(ctx.getBean(ProductRepository.class), ctx.getBean(CategoryRepository.class),
-                ctx.getBean(SupplierRepository.class)).seed();
+        SampleDataSeeder seeder = new SampleDataSeeder(ctx.getBean(ProductRepository.class),
+                ctx.getBean(CategoryRepository.class), ctx.getBean(SupplierRepository.class));
+        seeder.seed();
+        seeder.resetQuantities();
     }
 }

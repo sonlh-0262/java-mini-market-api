@@ -46,7 +46,7 @@ public class AuditAspect {
     }
 
     private int currentQuantity(String code) {
-        return productRepository.findByCodeIgnoreCase(code).map(Product::getQuantity).orElse(-1);
+        return productRepository.findByNormalizedCode(code).map(Product::getQuantity).orElse(-1);
     }
 
     private void record(String action, String code, int qty, int before, int after, String outcome) {

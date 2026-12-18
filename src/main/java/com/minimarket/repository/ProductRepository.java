@@ -22,6 +22,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Optional<Product> findByCodeIgnoreCase(String code);
 
+    Optional<Product> findByCode(String code);
+
+    default Optional<Product> findByNormalizedCode(String code) {
+        return code == null ? Optional.empty() : findByCode(Product.normalizeCode(code));
+    }
+
     boolean existsByCode(String code);
 
     long countByCategoryName(String categoryName);

@@ -16,8 +16,10 @@ public class DataLabApp {
     public static void main(String[] args) {
         try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class, DataLabConfig.class)) {
             ProductRepository productRepository = ctx.getBean(ProductRepository.class);
-            new SampleDataSeeder(productRepository, ctx.getBean(CategoryRepository.class),
-                    ctx.getBean(SupplierRepository.class)).seed();
+            SampleDataSeeder seeder = new SampleDataSeeder(productRepository, ctx.getBean(CategoryRepository.class),
+                    ctx.getBean(SupplierRepository.class));
+            seeder.seed();
+            seeder.resetQuantities();
             System.out.println("Đã nạp " + productRepository.count() + " sản phẩm");
             ctx.getBean(InventoryService.class).stockReport().forEach(System.out::println);
 

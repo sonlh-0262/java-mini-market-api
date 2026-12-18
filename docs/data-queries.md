@@ -9,7 +9,7 @@
 | `name` | Chứa chuỗi, không phân biệt hoa thường. `null` thì không lọc theo tên |
 | `page` | Số trang, bắt đầu từ 0 |
 | `size` | Kích thước trang, tối đa `ProductService.MAX_PAGE_SIZE` (100), giá trị lớn hơn bị hạ về 100 |
-| `sortField`, `direction` | Trường và chiều sắp xếp; `id` luôn được thêm làm tiêu chí phụ để các trang không lặp hoặc sót |
+| `sortField`, `direction` | Trường và chiều sắp xếp, chỉ nhận `code`, `name`, `price`, `quantity` (dùng chung với `listByType`); trường khác hoặc `null` ném `BusinessException("product.sort.invalid")`. `id` luôn được thêm làm tiêu chí phụ để các trang không lặp hoặc sót |
 
 - Probe là `Food.probe(name)` nên truy vấn chỉ trả hàng FOOD (`where type = 'FOOD'`).
 - `quantity` kiểu `int` luôn khác `null`, nên được loại khỏi điều kiện bằng `withIgnorePaths("quantity")`.
