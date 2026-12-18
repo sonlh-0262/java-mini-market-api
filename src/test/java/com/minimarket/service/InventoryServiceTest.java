@@ -50,10 +50,27 @@ class InventoryServiceTest {
 
     @Test
     void importStockIncreasesQuantity() {
-        service.importStock("TP001", 8);
+        StockChange change = service.importStock("TP001", 8);
 
+        assertEquals(new StockChange("TP001", 12, 20), change);
         assertEquals(20, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
         assertTrue(alerts.isEmpty());
+    }
+
+    @Test
+    void importUnknownCodeIsRejected() {
+        var ex = assertThrows(BusinessException.class, () -> service.importStock("XX999", 5));
+
+        assertEquals("product.not-found", ex.getKey());
+        assertEquals(12, repo.findByCode("TP001").orElseThrow().getQuantity());
+    }
+
+    @Test
+    void exportReturnsStockBeforeAndAfterForNormalizedCode() {
+        StockChange change = service.exportStock(" tp001 ", 3);
+
+        assertEquals(new StockChange("TP001", 12, 9), change);
+        assertEquals(9, repo.findByCode("TP001").orElseThrow().getQuantity());
     }
 
     @Test

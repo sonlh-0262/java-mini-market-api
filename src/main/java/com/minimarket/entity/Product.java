@@ -45,14 +45,15 @@ public abstract class Product {
     }
 
     protected Product(String code, String name, int quantity, BigDecimal price, Category category) {
-        requireNonNull(code, "product.code.required");
-        requireNonNull(name, "product.name.required");
+        String normalizedCode = normalizeCode(code);
+        requireText(normalizedCode, "product.code.required");
+        requireText(name, "product.name.required");
         requireNonNull(price, "product.price.required");
         requireNonNull(category, "product.category.required");
         if (price.signum() <= 0) {
             throw new BusinessException("product.price.positive");
         }
-        this.code = normalizeCode(code);
+        this.code = normalizedCode;
         this.name = name;
         this.price = price;
         this.category = category;
@@ -65,8 +66,14 @@ public abstract class Product {
         }
     }
 
+    private static void requireText(String value, String key) {
+        if (value == null || value.isBlank()) {
+            throw new BusinessException(key);
+        }
+    }
+
     public static String normalizeCode(String code) {
-        return code.strip().toUpperCase(Locale.ROOT);
+        return code == null ? null : code.strip().toUpperCase(Locale.ROOT);
     }
 
     public abstract ProductType getType();

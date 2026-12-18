@@ -37,6 +37,25 @@ class ProductValidationTest {
     }
 
     @Test
+    void blankCodeOrNameIsRejectedAfterNormalizing() {
+        assertKey("product.code.required",
+                () -> new Food("   ", "Sữa tươi Vinamilk", 12, price, category, null, null, null));
+        assertKey("product.code.required",
+                () -> new Food(null, "Sữa tươi Vinamilk", 12, price, category, null, null, null));
+        assertKey("product.name.required",
+                () -> new Food("TP001", " \t ", 12, price, category, null, null, null));
+        assertKey("product.name.required",
+                () -> new Food("TP001", null, 12, price, category, null, null, null));
+    }
+
+    @Test
+    void codeIsStoredNormalized() {
+        Food food = new Food(" tp001 ", "Sữa tươi Vinamilk", 12, price, category, null, null, null);
+
+        assertEquals("TP001", food.getCode());
+    }
+
+    @Test
     void missingCategoryIsRejected() {
         assertKey("category.name.required", () -> new Category(null));
         assertKey("product.category.required",

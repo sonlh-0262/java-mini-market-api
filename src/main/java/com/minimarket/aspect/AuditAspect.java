@@ -3,6 +3,7 @@ package com.minimarket.aspect;
 import com.minimarket.entity.Product;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.service.StockChange;
 import java.time.Clock;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -37,7 +38,11 @@ public class AuditAspect {
         int before = currentQuantity(code);
         try {
             Object result = pjp.proceed();
-            record(audited.action(), code, qty, before, currentQuantity(code), "SUCCESS");
+            if (result instanceof StockChange change) {
+                record(audited.action(), code, qty, change.before(), change.after(), "SUCCESS");
+            } else {
+                record(audited.action(), code, qty, before, currentQuantity(code), "SUCCESS");
+            }
             return result;
         } catch (RuntimeException ex) {
             record(audited.action(), code, qty, before, before, "FAILED: " + messageResolver.resolve(ex));

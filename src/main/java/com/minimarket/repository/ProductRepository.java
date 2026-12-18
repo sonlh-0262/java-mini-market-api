@@ -87,4 +87,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Modifying(clearAutomatically = true)
     @Query("update Product p set p.price = p.price * :factor where p.category.id = :categoryId")
     int increasePrice(@Param("categoryId") Long categoryId, @Param("factor") BigDecimal factor);
+
+    @Modifying(clearAutomatically = true)
+    @Query("update Product p set p.quantity = p.quantity - :qty where p.code = :code and p.quantity >= :qty")
+    int decreaseStock(@Param("code") String code, @Param("qty") int qty);
+
+    @Modifying(clearAutomatically = true)
+    @Query("update Product p set p.quantity = p.quantity + :qty where p.code = :code")
+    int increaseStock(@Param("code") String code, @Param("qty") int qty);
 }
