@@ -1,0 +1,22 @@
+$ ./mvnw -B clean verify
+Apache Maven 3.9.9
+Java version: 21.0.13.1, vendor: Eclipse Adoptium
+Database JDBC URL [jdbc:h2:mem:test-<uuid>]
+Database version: 2.3.232
+[INFO]  T E S T S
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.270 s -- in com.minimarket.aspect.AspectBehaviorTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.980 s -- in com.minimarket.aspect.AuditAspectTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.minimarket.entity.ProductValidationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.minimarket.exception.ErrorMessageResolverTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.315 s -- in com.minimarket.repository.DerivedQueryStartupTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.724 s -- in com.minimarket.repository.JpaMappingTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.599 s -- in com.minimarket.repository.NPlusOneTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.353 s -- in com.minimarket.repository.ProductRepositoryTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.077 s -- in com.minimarket.repository.ProjectionTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.193 s -- in com.minimarket.service.InventoryServiceConcurrencyTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.minimarket.service.InventoryServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.206 s -- in com.minimarket.service.ProductExportServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.367 s -- in com.minimarket.service.ProductServiceTest
+[INFO] Tests run: 68, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  22.439 s
