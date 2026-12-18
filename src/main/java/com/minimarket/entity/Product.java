@@ -1,29 +1,62 @@
 package com.minimarket.entity;
 
 import com.minimarket.exception.BusinessException;
+import jakarta.persistence.Column;
+import jakarta.persistence.DiscriminatorColumn;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Inheritance;
+import jakarta.persistence.InheritanceType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.Locale;
 
-public class Product {
+@Entity
+@Table(name = "products")
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "type")
+public abstract class Product {
 
-    private final String code;
-    private final String name;
-    private final ProductType type;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, updatable = false, length = 20)
+    private String code;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
     private int quantity;
-    private final BigDecimal price;
 
-    public Product(String code, String name, ProductType type, int quantity, BigDecimal price) {
-        requireNonNull(code, "product.code.required");
-        requireNonNull(name, "product.name.required");
-        requireNonNull(type, "product.type.required");
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal price;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id")
+    private Category category;
+
+    protected Product() {
+    }
+
+    protected Product(String code, String name, int quantity, BigDecimal price, Category category) {
+        String normalizedCode = normalizeCode(code);
+        requireText(normalizedCode, "product.code.required");
+        requireText(name, "product.name.required");
         requireNonNull(price, "product.price.required");
+        requireNonNull(category, "product.category.required");
         if (price.signum() <= 0) {
             throw new BusinessException("product.price.positive");
         }
-        this.code = normalizeCode(code);
+        this.code = normalizedCode;
         this.name = name;
-        this.type = type;
         this.price = price;
+        this.category = category;
         setQuantity(quantity);
     }
 
@@ -33,8 +66,26 @@ public class Product {
         }
     }
 
+    private static void requireText(String value, String key) {
+        if (value == null || value.isBlank()) {
+            throw new BusinessException(key);
+        }
+    }
+
     public static String normalizeCode(String code) {
-        return code.strip().toUpperCase(Locale.ROOT);
+        return code == null ? null : code.strip().toUpperCase(Locale.ROOT);
+    }
+
+    public abstract ProductType getType();
+
+    public abstract BigDecimal vatRate();
+
+    public BigDecimal vatAmount() {
+        return price.multiply(BigDecimal.valueOf(quantity)).multiply(vatRate());
+    }
+
+    public Long getId() {
+        return id;
     }
 
     public String getCode() {
@@ -45,8 +96,8 @@ public class Product {
         return name;
     }
 
-    public ProductType getType() {
-        return type;
+    void setName(String name) {
+        this.name = name;
     }
 
     public int getQuantity() {
@@ -62,5 +113,13 @@ public class Product {
 
     public BigDecimal getPrice() {
         return price;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    void setCategory(Category category) {
+        this.category = category;
     }
 }

@@ -7,10 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ErrorMessageResolver;
+import com.minimarket.fixtures.M2Fixture;
+import com.minimarket.repository.CategoryRepository;
+import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.SupplierRepository;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aspectj.lang.annotation.AfterThrowing;
 import org.aspectj.lang.annotation.Aspect;
@@ -32,10 +38,12 @@ class AspectBehaviorTest {
     @BeforeEach
     void setUp() {
         ctx = new AnnotationConfigApplicationContext();
-        ctx.register(AppConfig.class);
+        ctx.register(AppConfig.class, TestDataLabConfig.class);
         ctx.registerBean(StockChangeCounter.class);
         ctx.registerBean(StockFailureCounter.class);
         ctx.refresh();
+        M2Fixture.load(ctx.getBean(ProductRepository.class), ctx.getBean(CategoryRepository.class),
+                ctx.getBean(SupplierRepository.class));
         inventoryService = ctx.getBean(InventoryService.class);
         productService = ctx.getBean(ProductService.class);
         counter = ctx.getBean(StockChangeCounter.class);
@@ -80,6 +88,19 @@ class AspectBehaviorTest {
 
         assertNotNull(products);
         assertFalse(products.isEmpty());
+    }
+
+    @Test
+    void exportBatchRollsBackEveryItemWhenOneFails() {
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("TP001", 1);
+        items.put("SS001", 100);
+
+        var ex = assertThrows(BusinessException.class, () -> inventoryService.exportBatch(items));
+
+        assertEquals("inventory.stock.insufficient", ex.getKey());
+        assertEquals(12, productService.getByCode("TP001").getQuantity());
+        assertEquals(60, productService.getByCode("SS001").getQuantity());
     }
 
     @Test
