@@ -8,8 +8,8 @@ import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.ProductRepository;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,16 +18,16 @@ public class InventoryService {
 
     private final ProductRepository productRepository;
     private final ProductService productService;
-    private final StockAlertNotifier notifier;
+    private final ApplicationEventPublisher events;
     private final int lowStockThreshold;
 
     public InventoryService(ProductRepository productRepository,
                             ProductService productService,
-                            @Qualifier("emailStockAlertNotifier") StockAlertNotifier notifier,
+                            ApplicationEventPublisher events,
                             @Value("${minimarket.low-stock-threshold}") int lowStockThreshold) {
         this.productRepository = productRepository;
         this.productService = productService;
-        this.notifier = notifier;
+        this.events = events;
         this.lowStockThreshold = lowStockThreshold;
     }
 
@@ -57,7 +57,7 @@ public class InventoryService {
         }
         Product product = productService.getByCode(code);
         if (product.getQuantity() < lowStockThreshold) {
-            notifier.lowStock(product);
+            events.publishEvent(new LowStockEvent(product));
         }
         return new StockChange(product.getCode(), product.getQuantity() + qty, product.getQuantity());
     }

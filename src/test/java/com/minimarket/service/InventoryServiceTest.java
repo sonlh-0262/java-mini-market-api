@@ -9,7 +9,6 @@ import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Food;
-import com.minimarket.entity.Product;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.FoodRepository;
@@ -39,12 +38,12 @@ class InventoryServiceTest {
     @Autowired
     private CategoryRepository categoryRepository;
 
-    private final List<Product> alerts = new ArrayList<>();
+    private final List<Object> events = new ArrayList<>();
     private InventoryService service;
 
     @BeforeEach
     void setUp() {
-        service = new InventoryService(repo, new ProductService(repo, foodRepository), alerts::add, 5);
+        service = new InventoryService(repo, new ProductService(repo, foodRepository), events::add, 5);
         Category food = categoryRepository.save(new Category("Thực phẩm"));
         repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
     }
@@ -55,7 +54,7 @@ class InventoryServiceTest {
 
         assertEquals(new StockChange("TP001", 12, 20), change);
         assertEquals(20, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
-        assertTrue(alerts.isEmpty());
+        assertTrue(events.isEmpty());
     }
 
     @Test
@@ -81,13 +80,14 @@ class InventoryServiceTest {
         assertEquals("inventory.stock.insufficient", ex.getKey());
         assertArrayEquals(new Object[] {"TP001", 12, 15}, ex.getArgs());
         assertEquals(12, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
-        assertTrue(alerts.isEmpty());
+        assertTrue(events.isEmpty());
     }
 
     @Test
-    void lowStockTriggersAlert() {
+    void lowStockPublishesEvent() {
         service.exportStock("TP001", 10);
 
-        assertEquals(List.of("TP001"), alerts.stream().map(Product::getCode).toList());
+        assertEquals(List.of("TP001"), events.stream()
+                .map(event -> ((LowStockEvent) event).product().getCode()).toList());
     }
 }

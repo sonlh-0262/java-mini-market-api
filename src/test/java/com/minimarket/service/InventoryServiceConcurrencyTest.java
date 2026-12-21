@@ -105,12 +105,12 @@ class InventoryServiceConcurrencyTest {
 
         @Bean
         InventoryService firstNode(ProductRepository repo, ProductService productService) {
-            return new InventoryService(repo, productService, product -> { }, 5);
+            return new InventoryService(repo, productService, event -> { }, 5);
         }
 
         @Bean
         InventoryService secondNode(ProductRepository repo, ProductService productService) {
-            return new InventoryService(repo, productService, product -> { }, 5);
+            return new InventoryService(repo, productService, event -> { }, 5);
         }
     }
 }
