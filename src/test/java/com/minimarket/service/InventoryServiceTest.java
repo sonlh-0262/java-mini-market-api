@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.config.TestDataLabConfig;
+import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;

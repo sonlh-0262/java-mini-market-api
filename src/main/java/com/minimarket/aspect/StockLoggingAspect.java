@@ -1,7 +1,7 @@
 package com.minimarket.aspect;
 
+import com.minimarket.dto.StockChange;
 import com.minimarket.exception.ErrorMessageResolver;
-import com.minimarket.service.StockChange;
 import java.util.Arrays;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.After;

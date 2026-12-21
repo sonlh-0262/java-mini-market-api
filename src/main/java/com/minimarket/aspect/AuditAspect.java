@@ -1,9 +1,9 @@
 package com.minimarket.aspect;
 
+import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Product;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.repository.ProductRepository;
-import com.minimarket.service.StockChange;
 import java.time.Clock;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;

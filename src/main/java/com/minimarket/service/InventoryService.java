@@ -2,6 +2,7 @@ package com.minimarket.service;
 
 import com.minimarket.aspect.Audited;
 import com.minimarket.dto.CategoryStockReport;
+import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Product;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.ProductRepository;
