@@ -1,6 +1,6 @@
 package com.minimarket.aspect;
 
-import com.minimarket.entity.Product;
+import com.minimarket.dto.StockChange;
 import com.minimarket.exception.ErrorMessageResolver;
 import java.util.Arrays;
 import org.aspectj.lang.JoinPoint;
@@ -30,9 +30,9 @@ public class StockLoggingAspect {
         log.info("Gọi {} với {}", jp.getSignature().toShortString(), Arrays.toString(jp.getArgs()));
     }
 
-    @AfterReturning(pointcut = "com.minimarket.aspect.CommonPointcuts.stockChange()", returning = "product")
-    public void logSuccess(Product product) {
-        log.info("Thành công: {} còn {}", product.getCode(), product.getQuantity());
+    @AfterReturning(pointcut = "com.minimarket.aspect.CommonPointcuts.stockChange()", returning = "change")
+    public void logSuccess(StockChange change) {
+        log.info("Thành công: {} còn {}", change.code(), change.after());
     }
 
     @AfterThrowing(pointcut = "com.minimarket.aspect.CommonPointcuts.stockChange()", throwing = "ex")

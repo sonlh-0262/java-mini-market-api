@@ -1,5 +1,6 @@
 package com.minimarket.aspect;
 
+import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Product;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.repository.ProductRepository;
@@ -37,7 +38,11 @@ public class AuditAspect {
         int before = currentQuantity(code);
         try {
             Object result = pjp.proceed();
-            record(audited.action(), code, qty, before, currentQuantity(code), "SUCCESS");
+            if (result instanceof StockChange change) {
+                record(audited.action(), code, qty, change.before(), change.after(), "SUCCESS");
+            } else {
+                record(audited.action(), code, qty, before, currentQuantity(code), "SUCCESS");
+            }
             return result;
         } catch (RuntimeException ex) {
             record(audited.action(), code, qty, before, before, "FAILED: " + messageResolver.resolve(ex));
@@ -46,7 +51,7 @@ public class AuditAspect {
     }
 
     private int currentQuantity(String code) {
-        return productRepository.findByCode(code).map(Product::getQuantity).orElse(-1);
+        return productRepository.findByNormalizedCode(code).map(Product::getQuantity).orElse(-1);
     }
 
     private void record(String action, String code, int qty, int before, int after, String outcome) {

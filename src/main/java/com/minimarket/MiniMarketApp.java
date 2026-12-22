@@ -1,9 +1,14 @@
 package com.minimarket;
 
 import com.minimarket.config.AppConfig;
+import com.minimarket.config.DataLabConfig;
 import com.minimarket.config.SupplierDirectory;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ErrorMessageResolver;
+import com.minimarket.fixtures.SampleDataSeeder;
+import com.minimarket.repository.CategoryRepository;
+import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.SupplierRepository;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
@@ -15,7 +20,11 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 public class MiniMarketApp {
 
     public static void main(String[] args) {
-        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {
+        try (var ctx = new AnnotationConfigApplicationContext(AppConfig.class, DataLabConfig.class)) {
+            SampleDataSeeder seeder = new SampleDataSeeder(ctx.getBean(ProductRepository.class),
+                    ctx.getBean(CategoryRepository.class), ctx.getBean(SupplierRepository.class));
+            seeder.seed();
+            seeder.resetQuantities();
             ProductService productService = ctx.getBean(ProductService.class);
             productService.findAll().forEach(p -> System.out.printf("%-6s | %-20s | %3d%n",
                     p.getCode(), p.getName(), p.getQuantity()));

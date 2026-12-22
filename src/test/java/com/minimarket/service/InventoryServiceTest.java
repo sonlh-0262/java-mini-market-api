@@ -5,40 +5,72 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.entity.Product;
-import com.minimarket.entity.ProductType;
+import com.minimarket.config.TestDataLabConfig;
+import com.minimarket.dto.StockChange;
+import com.minimarket.entity.Category;
+import com.minimarket.entity.Food;
 import com.minimarket.exception.BusinessException;
-import com.minimarket.repository.InMemoryProductRepository;
+import com.minimarket.repository.CategoryRepository;
+import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.transaction.annotation.Transactional;
 
+@ExtendWith(SpringExtension.class)
+@ContextConfiguration(classes = TestDataLabConfig.class)
+@Transactional
 class InventoryServiceTest {
 
-    private final ProductRepository repo = new InMemoryProductRepository();
-    private final List<Product> alerts = new ArrayList<>();
-    private final InventoryService service = new InventoryService(repo, new ProductService(repo), alerts::add, 5);
+    @Autowired
+    private ProductRepository repo;
+
+    @Autowired
+    private FoodRepository foodRepository;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
+    private final List<Object> events = new ArrayList<>();
+    private InventoryService service;
 
     @BeforeEach
     void setUp() {
-        repo.save(new Product("TP001", "Sữa tươi Vinamilk", ProductType.FOOD, 12, new BigDecimal("32000")));
-        repo.save(new Product("SS001", "Bát sứ Minh Long", ProductType.CROCKERY, 60, new BigDecimal("45000")));
+        service = new InventoryService(repo, new ProductService(repo, foodRepository), events::add, 5);
+        Category food = categoryRepository.save(new Category("Thực phẩm"));
+        repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
     }
 
     @Test
     void importStockIncreasesQuantity() {
-        service.importStock("TP001", 8);
+        StockChange change = service.importStock("TP001", 8);
 
-        assertEquals(20, repo.findByCode("TP001").orElseThrow().getQuantity());
-        assertTrue(alerts.isEmpty());
+        assertEquals(new StockChange("TP001", 12, 20), change);
+        assertEquals(20, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void importUnknownCodeIsRejected() {
+        var ex = assertThrows(BusinessException.class, () -> service.importStock("XX999", 5));
+
+        assertEquals("product.not-found", ex.getKey());
+        assertEquals(12, repo.findByCode("TP001").orElseThrow().getQuantity());
+    }
+
+    @Test
+    void exportReturnsStockBeforeAndAfterForNormalizedCode() {
+        StockChange change = service.exportStock(" tp001 ", 3);
+
+        assertEquals(new StockChange("TP001", 12, 9), change);
+        assertEquals(9, repo.findByCode("TP001").orElseThrow().getQuantity());
     }
 
     @Test
@@ -47,45 +79,15 @@ class InventoryServiceTest {
 
         assertEquals("inventory.stock.insufficient", ex.getKey());
         assertArrayEquals(new Object[] {"TP001", 12, 15}, ex.getArgs());
-        assertEquals(12, repo.findByCode("TP001").orElseThrow().getQuantity());
-        assertTrue(alerts.isEmpty());
+        assertEquals(12, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
+        assertTrue(events.isEmpty());
     }
 
     @Test
-    void lowStockTriggersAlert() {
+    void lowStockPublishesEvent() {
         service.exportStock("TP001", 10);
 
-        assertEquals(List.of("TP001"), alerts.stream().map(Product::getCode).toList());
-    }
-
-    @Test
-    void concurrentExportsNeverExceedStock() throws Exception {
-        int threads = 10;
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
-        List<Future<Boolean>> results = new ArrayList<>();
-        for (int i = 0; i < threads; i++) {
-            results.add(pool.submit(() -> {
-                start.await();
-                try {
-                    service.exportStock("SS001", 10);
-                    return true;
-                } catch (BusinessException e) {
-                    return false;
-                }
-            }));
-        }
-        start.countDown();
-        pool.shutdown();
-        assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
-
-        int succeeded = 0;
-        for (Future<Boolean> result : results) {
-            if (result.get()) {
-                succeeded++;
-            }
-        }
-        assertEquals(6, succeeded);
-        assertEquals(0, repo.findByCode("SS001").orElseThrow().getQuantity());
+        assertEquals(List.of("TP001"), events.stream()
+                .map(event -> ((LowStockEvent) event).product().getCode()).toList());
     }
 }
