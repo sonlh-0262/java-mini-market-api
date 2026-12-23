@@ -36,14 +36,14 @@ Checkpoint M2: commit `03ff7eb` trên `main`, `mvn clean verify` pass 84/84.
 |---|---|
 | Giữ nguyên | `aspect/`, `CategoryService`, `InventoryService`, `ReportService`, `ProductExportService`, các notifier, `legacy-suppliers.xml`, `aop-monitor.xml` |
 | Đổi | `AppConfig` bỏ `@ComponentScan`; `Product` và lớp con thêm method cập nhật; `ProductRepository`, `ProductService` thêm method cho API; test đổi sang `@SpringBootTest` hoặc `SpringApplicationBuilder` |
-| Thêm | `MiniMarketApiApplication`, `web/`, `ProductRequest`, `ProductResponse`, `ProductCodes`, `NotFoundException`, `ConflictException`, `DevDataRunner` |
+| Thêm | `MiniMarketApiApplication`, `web/`, `ProductRequest`, `ProductResponse`, `ProductCodes`, `NotFoundException`, `ConflictException`, `SampleDataLoader` |
 | Bỏ | `DataLabConfig`, `TestDataLabConfig`, `DataLabApp`, `MiniMarketApp`, `AopDemo`, `SampleDataSeeder.resetQuantities` (chỉ demo dùng) |
 
 Nghiệp vụ M2 không đổi: toàn bộ test M2 vẫn pass sau khi chuyển, trừ test của `resetQuantities` đã bỏ cùng method.
 
 ## Dữ liệu mẫu
 
-`DevDataRunner` chỉ chạy ở profile `dev` và chỉ nạp khi bảng `products` trống. Profile `test` không nạp dữ liệu; mỗi test tự nạp fixture và tự xóa.
+`SampleDataLoader` chỉ chạy ở profile `dev` và chỉ nạp khi bảng `products` trống. Profile `test` không nạp dữ liệu; mỗi test tự nạp fixture và tự xóa.
 
 # Bài 6: Boot trên project đang chạy
 
@@ -57,7 +57,7 @@ Project mẫu chọn Maven, Java 21 và các mục Web, Data JPA, Validation, Ac
 | Starter webmvc, data-jpa, validation, actuator | Có | Có; Bài 6 thêm actuator |
 | `mysql-connector-j` | runtime | runtime |
 | `h2` | runtime, kèm `spring-boot-h2console` | test: dev dùng MySQL, H2 chỉ phục vụ test |
-| `spring-boot-devtools` | Có | Không dùng |
+| `spring-boot-devtools` | Có | Có, runtime và optional |
 | Starter test | webmvc, data-jpa, validation, actuator | Chỉ webmvc-test: test JPA và Actuator dùng `@SpringBootTest` |
 | `aspectjweaver` | Không | Giữ cho AOP của Bài 2 |
 | `spring-boot-maven-plugin` | Có | Có |
@@ -120,3 +120,40 @@ java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
 Đổi cổng tạm bằng `--server.port=8081`; bỏ tham số thì về 8080.
 
 Khi thêm Security ở Bài 10: `/actuator/health` có thể cần `permitAll`; `beans`, `env`, `conditions` không được mở public.
+
+# Bài 6 mở rộng
+
+## Báo cáo điều kiện
+
+Thêm `--debug` khi chạy jar để in báo cáo.
+
+| Auto-configuration | Kết quả | Lý do |
+|---|---|---|
+| `DataSourceAutoConfiguration` | Positive | Có `javax.sql.DataSource`, `EmbeddedDatabaseType` trên classpath |
+| `HibernateJpaAutoConfiguration` | Positive | Có `EntityManager`, `SessionImplementor` trên classpath |
+| `JndiDataSourceAutoConfiguration` | Negative | Không khai báo `spring.datasource.jndi-name` |
+
+## LowStockAutoConfiguration
+
+| `minimarket.low-stock.enabled` | Bean `LowStockNotifier` | Khi `PUT` đổi tồn TP001 xuống 3 |
+|---|---|---|
+| Không khai báo | Không có, API vẫn chạy | Không cảnh báo |
+| `true` | `LogLowStockNotifier` | Ghi log cảnh báo |
+| `true`, có bean tự viết | Bean tự viết; bean mặc định lùi lại do `@ConditionalOnMissingBean` | Bean tự viết được gọi |
+
+- Mặc định tắt. Bật bằng `--minimarket.low-stock.enabled=true`.
+- `minimarket.low-stock.threshold` lấy từ `minimarket.low-stock-threshold`, dùng chung ngưỡng với xuất kho.
+- `ProductService.update` phát `QuantityChangedEvent` khi tồn thay đổi; `LowStockAlertListener` gọi `check` sau commit. Update bị rollback thì không cảnh báo.
+
+## Nạp dữ liệu, tắt êm, DevTools
+
+`SampleDataLoader` là cơ chế seed duy nhất, đổi tên từ `DevDataRunner`: chỉ chạy ở `dev`, chỉ nạp khi `products` trống; `SampleDataSeeder` bỏ qua `code` đã có. Khi ứng dụng sẵn sàng, listener ghi số sản phẩm.
+
+Thử tắt êm bằng `SlowController` tạm (ngủ 10 giây) trên bản sao, nhấn Ctrl+C khi request đang chạy:
+
+| `timeout-per-shutdown-phase` | Request đang chạy | Request mới | Ứng dụng |
+|---|---|---|---|
+| 20s (cấu hình của repo) | Xong, 200 | Bị từ chối | Dừng sau khi request xong |
+| 3s | Bị ngắt | Bị từ chối | Dừng khi hết 3 giây |
+
+DevTools khởi động lại ứng dụng khi class được biên dịch lại, chỉ dùng ở máy local. Kiểm tra jar: `jar tf target/mini-market-api-0.0.1-SNAPSHOT.jar | grep devtools` không trả dòng nào.
