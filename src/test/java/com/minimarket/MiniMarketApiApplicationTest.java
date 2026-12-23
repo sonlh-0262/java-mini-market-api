@@ -3,7 +3,7 @@ package com.minimarket;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.fixtures.DevDataRunner;
+import com.minimarket.fixtures.SampleDataLoader;
 import com.minimarket.repository.ProductRepository;
 import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
@@ -28,7 +28,7 @@ class MiniMarketApiApplicationTest {
 
     @Test
     void testProfileDoesNotSeedData() {
-        assertTrue(context.getBeansOfType(DevDataRunner.class).isEmpty());
+        assertTrue(context.getBeansOfType(SampleDataLoader.class).isEmpty());
         assertEquals(0, context.getBean(ProductRepository.class).count());
     }
 }

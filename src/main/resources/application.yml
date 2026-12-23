@@ -1,6 +1,10 @@
+server:
+  shutdown: graceful
 spring:
   application:
     name: mini-market-api
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   jpa:
     open-in-view: false
   data:

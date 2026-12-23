@@ -89,8 +89,8 @@ class SampleDataSeederTest {
     }
 
     @Test
-    void devRunnerSeedsOnlyWhenDatabaseIsEmpty() {
-        DevDataRunner runner = new DevDataRunner(productRepository, categoryRepository, supplierRepository);
+    void sampleDataLoaderSeedsOnlyWhenDatabaseIsEmpty() {
+        SampleDataLoader runner = new SampleDataLoader(productRepository, categoryRepository, supplierRepository);
 
         runner.run(null);
         assertEquals(12, productRepository.count());

@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.minimarket.fixtures.DevDataRunner;
+import com.minimarket.fixtures.SampleDataLoader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,7 +25,7 @@ class ActuatorDevTest {
     private MockMvc mvc;
 
     @MockitoBean
-    private DevDataRunner devDataRunner;
+    private SampleDataLoader sampleDataLoader;
 
     @Test
     void healthIsUpWithDatabaseDetails() throws Exception {

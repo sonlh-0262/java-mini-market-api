@@ -21,6 +21,7 @@ import com.minimarket.repository.SupplierRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.ExampleMatcher;
 import org.springframework.data.domain.Page;
@@ -40,13 +41,16 @@ public class ProductService {
     private final FoodRepository foodRepository;
     private final CategoryRepository categoryRepository;
     private final SupplierRepository supplierRepository;
+    private final ApplicationEventPublisher events;
 
     public ProductService(ProductRepository productRepository, FoodRepository foodRepository,
-                          CategoryRepository categoryRepository, SupplierRepository supplierRepository) {
+                          CategoryRepository categoryRepository, SupplierRepository supplierRepository,
+                          ApplicationEventPublisher events) {
         this.productRepository = productRepository;
         this.foodRepository = foodRepository;
         this.categoryRepository = categoryRepository;
         this.supplierRepository = supplierRepository;
+        this.events = events;
     }
 
     public List<Product> findAll() {
@@ -114,6 +118,7 @@ public class ProductService {
         if (product.getType() != request.type()) {
             throw new ConflictException("product.type.immutable", product.getCode());
         }
+        int previousQuantity = product.getQuantity();
         Category category = category(request.categoryId());
         switch (request.type()) {
             case FOOD -> ((Food) product).update(request.name(), request.quantity(), request.price(), category,
@@ -123,7 +128,11 @@ public class ProductService {
             case ELECTRONICS -> ((Electronics) product).update(request.name(), request.quantity(), request.price(),
                     category, request.warrantyMonths(), request.powerKw());
         }
-        return ProductResponse.from(productRepository.saveAndFlush(product));
+        Product saved = productRepository.saveAndFlush(product);
+        if (saved.getQuantity() != previousQuantity) {
+            events.publishEvent(new QuantityChangedEvent(saved.getCode(), saved.getQuantity()));
+        }
+        return ProductResponse.from(saved);
     }
 
     @Transactional
