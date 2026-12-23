@@ -45,16 +45,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     @Query("""
             select p from Product p
-            where locate(lower(:keyword), lower(p.name)) > 0 or locate(upper(:keyword), p.code) > 0
-            order by p.code""")
-    List<Product> searchByKeyword(@Param("keyword") String keyword);
+            where locate(lower(:keyword), lower(p.name)) > 0 or locate(upper(:keyword), p.code) > 0""")
+    Page<Product> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
 
     @Query("""
             select p from Product p
             where type(p) = :type
-              and (locate(lower(:keyword), lower(p.name)) > 0 or locate(upper(:keyword), p.code) > 0)
-            order by p.code""")
-    List<Product> searchByType(@Param("type") Class<? extends Product> type, @Param("keyword") String keyword);
+              and (locate(lower(:keyword), lower(p.name)) > 0 or locate(upper(:keyword), p.code) > 0)""")
+    Page<Product> searchByType(@Param("type") Class<? extends Product> type, @Param("keyword") String keyword,
+                               Pageable pageable);
 
     Window<Product> findFirst5ByOrderByIdAsc(ScrollPosition position);
 

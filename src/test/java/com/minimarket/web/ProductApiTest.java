@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,6 +20,7 @@ import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
 import com.minimarket.fixtures.M3RestFixture;
 import com.minimarket.repository.ProductRepository;
+import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +29,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +60,9 @@ class ProductApiTest {
     @Autowired
     private ProductRepository products;
 
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
     @BeforeEach
     void setUp() {
         fixture.load();
@@ -71,9 +78,11 @@ class ProductApiTest {
         mvc.perform(get("/api/products"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$[*].code", contains("DM001", "SS001", "TP001")))
-                .andExpect(jsonPath("$[*].type", contains("ELECTRONICS", "CROCKERY", "FOOD")))
-                .andExpect(jsonPath("$[*].vatRate", contains(0.10, 0.10, 0.05)));
+                .andExpect(jsonPath("$.content[*].code", contains("SS001", "DM001", "TP001")))
+                .andExpect(jsonPath("$.content[*].type", contains("CROCKERY", "ELECTRONICS", "FOOD")))
+                .andExpect(jsonPath("$.content[*].vatRate", contains(0.10, 0.10, 0.05)))
+                .andExpect(jsonPath("$.page.size").value(20))
+                .andExpect(jsonPath("$.page.totalElements").value(3));
     }
 
     @Test
@@ -108,7 +117,7 @@ class ProductApiTest {
     void listFiltersByTypeAndNameOrCode(String type, String keyword, String expectedCode) throws Exception {
         mvc.perform(get("/api/products").param("type", type).param("q", keyword))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].code", contains(expectedCode)));
+                .andExpect(jsonPath("$.content[*].code", contains(expectedCode)));
     }
 
     @ParameterizedTest
@@ -116,12 +125,72 @@ class ProductApiTest {
     void listWithoutMatchReturnsEmptyArray(String keyword) throws Exception {
         mvc.perform(get("/api/products").param("type", "FOOD").param("q", keyword))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", empty()));
+                .andExpect(jsonPath("$.content", empty()));
     }
 
     @Test
     void unknownTypeParameterReturns400() throws Exception {
         assertProblem(mvc.perform(get("/api/products").param("type", "TOY")), 400);
+    }
+
+    @Test
+    void secondPageIsSortedByPriceDescWithTwoStatements() throws Exception {
+        fixture.loadSamples(25);
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+
+        mvc.perform(get("/api/products?page=1&size=10&sort=price,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(28))
+                .andExpect(jsonPath("$.page.totalPages").value(3))
+                .andExpect(jsonPath("$.content[*].price", contains(
+                        18000.0, 17000.0, 16000.0, 15000.0, 14000.0, 13000.0, 12000.0, 11000.0, 10000.0, 9000.0)));
+
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+    }
+
+    @Test
+    void equalSortValuesAreOrderedById() throws Exception {
+        fixture.loadSamples(25);
+
+        mvc.perform(get("/api/products?type=FOOD&q=mẫu&size=3&sort=quantity,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].code", contains("TP101", "TP102", "TP103")));
+    }
+
+    @Test
+    void pageSizeIsCappedAt100() throws Exception {
+        mvc.perform(get("/api/products?size=100000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(100));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sort=abc,asc", "sort=category.name", "sort=price,desc&sort=abc", "page=2147483647"})
+    void invalidSortOrPageReturns400(String query) throws Exception {
+        assertProblem(mvc.perform(get("/api/products?" + query)), 400);
+    }
+
+    @Test
+    void etagIsReusedUntilProductChanges() throws Exception {
+        Long id = fixture.productId("TP001");
+        String etag = mvc.perform(get("/api/products/{id}", id))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getHeader("ETag");
+        assertThat(etag).isNotBlank();
+
+        mvc.perform(get("/api/products/{id}", id).header("If-None-Match", etag))
+                .andExpect(status().isNotModified())
+                .andExpect(content().string(""));
+
+        send(put("/api/products/{id}", id), food("TP001", "33000")).andExpect(status().isOk());
+
+        mvc.perform(get("/api/products/{id}", id).header("If-None-Match", etag))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", not(etag)))
+                .andExpect(jsonPath("$.price").value(33000));
     }
 
     @Test

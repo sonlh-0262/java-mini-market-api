@@ -6,7 +6,9 @@ import com.minimarket.entity.ProductType;
 import com.minimarket.service.ProductService;
 import jakarta.validation.Valid;
 import java.net.URI;
-import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,9 +34,10 @@ public class ProductController {
     }
 
     @GetMapping
-    public List<ProductResponse> list(@RequestParam(required = false) ProductType type,
-                                      @RequestParam(name = "q", defaultValue = "") String keyword) {
-        return productService.findAll(type, keyword);
+    public PagedModel<ProductResponse> search(@RequestParam(required = false) ProductType type,
+                                              @RequestParam(name = "q", defaultValue = "") String keyword,
+                                              @PageableDefault(size = 20, sort = "name") Pageable pageable) {
+        return new PagedModel<>(productService.search(type, keyword, pageable));
     }
 
     @GetMapping("/{id}")

@@ -11,6 +11,7 @@ import com.minimarket.repository.SupplierRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -37,6 +38,14 @@ public class M3RestFixture {
                 new Crockery("SS001", "Bát sứ Minh Long", 60, new BigDecimal("45000"), crockery,
                         "Minh Long", LocalDate.parse("2026-11-01")),
                 new Electronics("DM001", "Nồi cơm điện", 2, new BigDecimal("1290000"), electronics, 12, 0.7)));
+    }
+
+    public void loadSamples(int count) {
+        Category food = categories.findByName("Thực phẩm").orElseThrow();
+        products.saveAll(IntStream.rangeClosed(1, count)
+                .mapToObj(i -> new Food("TP%d".formatted(100 + i), "Hàng mẫu " + i, 10,
+                        BigDecimal.valueOf(i * 1000L), food, null, null, null))
+                .toList());
     }
 
     public void clear() {

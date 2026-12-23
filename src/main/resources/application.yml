@@ -3,6 +3,10 @@ spring:
     name: mini-market-api
   jpa:
     open-in-view: false
+  data:
+    web:
+      pageable:
+        max-page-size: 100
   mvc:
     problemdetails:
       enabled: true

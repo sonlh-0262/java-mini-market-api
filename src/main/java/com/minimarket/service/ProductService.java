@@ -25,6 +25,7 @@ import org.springframework.data.domain.Example;
 import org.springframework.data.domain.ExampleMatcher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,12 +59,13 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> findAll(ProductType type, String keyword) {
+    public Page<ProductResponse> search(ProductType type, String keyword, Pageable pageable) {
         String normalizedKeyword = keyword.strip();
-        List<Product> products = type == null
-                ? productRepository.searchByKeyword(normalizedKeyword)
-                : productRepository.searchByType(entityClass(type), normalizedKeyword);
-        return products.stream().map(ProductResponse::from).toList();
+        Pageable safePageable = safePageable(pageable);
+        Page<Product> products = type == null
+                ? productRepository.searchByKeyword(normalizedKeyword, safePageable)
+                : productRepository.searchByType(entityClass(type), normalizedKeyword, safePageable);
+        return products.map(ProductResponse::from);
     }
 
     @Transactional(readOnly = true)
@@ -177,6 +179,19 @@ public class ProductService {
     private Supplier supplier(Long id) {
         return id == null ? null : supplierRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("supplier.not-found", id.toString()));
+    }
+
+    private static Pageable safePageable(Pageable pageable) {
+        for (Sort.Order order : pageable.getSort()) {
+            if (!SORT_FIELDS.contains(order.getProperty())) {
+                throw new BusinessException("product.sort.invalid", order.getProperty());
+            }
+        }
+        if (pageable.getOffset() > Integer.MAX_VALUE) {
+            throw new BusinessException("product.page.invalid");
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                pageable.getSort().and(Sort.by("id")));
     }
 
     private static PageRequest pageRequest(int page, int size, String sortField, Sort.Direction direction) {
