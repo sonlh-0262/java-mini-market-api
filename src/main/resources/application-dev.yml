@@ -7,3 +7,18 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+info:
+  app:
+    name: ${spring.application.name}
+    version: "@project.version@"
