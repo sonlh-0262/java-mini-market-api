@@ -104,6 +104,16 @@ class ProductServiceTest {
     }
 
     @Test
+    void searchFoodsFindsFoodAfterItWasChanged() {
+        Long foodCategoryId = productRepository.findByCode("TP001").orElseThrow().getCategory().getId();
+        productService.increasePrice(foodCategoryId, 10);
+
+        Page<Food> result = productService.searchFoods("sữa", 0, 10, "price", Sort.Direction.DESC);
+
+        assertEquals(List.of("TP005", "TP001"), result.map(Product::getCode).getContent());
+    }
+
+    @Test
     void searchFoodsPagesAreStableAcrossPages() {
         List<Food> all = new ArrayList<>();
         for (int page = 0; page < 3; page++) {

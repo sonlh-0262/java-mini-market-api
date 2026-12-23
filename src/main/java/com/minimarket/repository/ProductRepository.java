@@ -43,10 +43,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Slice<Product> findByNameContainingIgnoreCase(String keyword, Pageable pageable);
 
-    @Query("""
-            select p from Product p
-            where locate(lower(:keyword), lower(p.name)) > 0 or locate(upper(:keyword), p.code) > 0""")
-    Page<Product> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
+    Page<Product> findByNameContainingIgnoreCaseOrCodeContainingIgnoreCase(String name, String code, Pageable pageable);
 
     @Query("""
             select p from Product p
@@ -103,14 +100,20 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     int removeById(@Param("id") Long id);
 
     @Modifying(clearAutomatically = true)
-    @Query("update Product p set p.price = p.price * :factor where p.category.id = :categoryId")
+    @Query("""
+            update Product p set p.price = p.price * :factor, p.version = p.version + 1
+            where p.category.id = :categoryId""")
     int increasePrice(@Param("categoryId") Long categoryId, @Param("factor") BigDecimal factor);
 
     @Modifying(clearAutomatically = true)
-    @Query("update Product p set p.quantity = p.quantity - :qty where p.code = :code and p.quantity >= :qty")
+    @Query("""
+            update Product p set p.quantity = p.quantity - :qty, p.version = p.version + 1
+            where p.code = :code and p.quantity >= :qty""")
     int decreaseStock(@Param("code") String code, @Param("qty") int qty);
 
     @Modifying(clearAutomatically = true)
-    @Query("update Product p set p.quantity = p.quantity + :qty where p.code = :code")
+    @Query("""
+            update Product p set p.quantity = p.quantity + :qty, p.version = p.version + 1
+            where p.code = :code""")
     int increaseStock(@Param("code") String code, @Param("qty") int qty);
 }

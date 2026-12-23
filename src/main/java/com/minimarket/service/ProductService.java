@@ -63,7 +63,8 @@ public class ProductService {
         String normalizedKeyword = keyword.strip();
         Pageable safePageable = safePageable(pageable);
         Page<Product> products = type == null
-                ? productRepository.searchByKeyword(normalizedKeyword, safePageable)
+                ? productRepository.findByNameContainingIgnoreCaseOrCodeContainingIgnoreCase(
+                        normalizedKeyword, normalizedKeyword, safePageable)
                 : productRepository.searchByType(entityClass(type), normalizedKeyword, safePageable);
         return products.map(ProductResponse::from);
     }
@@ -102,8 +103,11 @@ public class ProductService {
     }
 
     @Transactional
-    public ProductResponse update(Long id, ProductRequest request) {
+    public ProductResponse update(Long id, ProductRequest request, long expectedVersion) {
         Product product = getById(id);
+        if (product.getVersion() != expectedVersion) {
+            throw new ConflictException("data.conflict");
+        }
         if (!product.getCode().equals(ProductCodes.normalize(request.code()))) {
             throw new ConflictException("product.code.immutable", product.getCode());
         }
@@ -111,16 +115,15 @@ public class ProductService {
             throw new ConflictException("product.type.immutable", product.getCode());
         }
         Category category = category(request.categoryId());
-        switch (product) {
-            case Food food -> food.update(request.name(), request.quantity(), request.price(), category,
+        switch (request.type()) {
+            case FOOD -> ((Food) product).update(request.name(), request.quantity(), request.price(), category,
                     request.mfgDate(), request.expDate(), supplier(request.supplierId()));
-            case Crockery crockery -> crockery.update(request.name(), request.quantity(), request.price(), category,
+            case CROCKERY -> ((Crockery) product).update(request.name(), request.quantity(), request.price(), category,
                     request.producer(), request.importDate());
-            case Electronics electronics -> electronics.update(request.name(), request.quantity(), request.price(),
+            case ELECTRONICS -> ((Electronics) product).update(request.name(), request.quantity(), request.price(),
                     category, request.warrantyMonths(), request.powerKw());
-            default -> throw new IllegalStateException("Unsupported product " + product.getClass());
         }
-        return ProductResponse.from(product);
+        return ProductResponse.from(productRepository.saveAndFlush(product));
     }
 
     @Transactional
@@ -137,7 +140,7 @@ public class ProductService {
     public Page<Food> searchFoods(String name, int page, int size, String sortField, Sort.Direction direction) {
         ExampleMatcher matcher = ExampleMatcher.matching()
                 .withIgnoreNullValues()
-                .withIgnorePaths("quantity")
+                .withIgnorePaths("quantity", "version")
                 .withMatcher("name", m -> m.contains().ignoreCase());
         return foodRepository.findAll(Example.of(Food.probe(name), matcher),
                 pageRequest(page, size, sortField, direction));

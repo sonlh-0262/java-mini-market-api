@@ -20,6 +20,7 @@ import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
 import com.minimarket.fixtures.M3RestFixture;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.service.InventoryService;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -59,6 +60,9 @@ class ProductApiTest {
 
     @Autowired
     private ProductRepository products;
+
+    @Autowired
+    private InventoryService inventoryService;
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
@@ -128,6 +132,14 @@ class ProductApiTest {
                 .andExpect(jsonPath("$.content", empty()));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"%", "_", "\\"})
+    void wildcardIsSearchedAsPlainText(String keyword) throws Exception {
+        mvc.perform(get("/api/products").param("q", keyword))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", empty()));
+    }
+
     @Test
     void unknownTypeParameterReturns400() throws Exception {
         assertProblem(mvc.perform(get("/api/products").param("type", "TOY")), 400);
@@ -183,10 +195,7 @@ class ProductApiTest {
     @Test
     void etagIsReusedUntilProductChanges() throws Exception {
         Long id = fixture.productId("TP001");
-        String etag = mvc.perform(get("/api/products/{id}", id))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getHeader("ETag");
-        assertThat(etag).isNotBlank();
+        String etag = etag(id);
 
         mvc.perform(get("/api/products/{id}", id).header("If-None-Match", etag))
                 .andExpect(status().isNotModified())
@@ -198,6 +207,38 @@ class ProductApiTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("ETag", not(etag)))
                 .andExpect(jsonPath("$.price").value(33000));
+    }
+
+    @Test
+    void staleIfMatchDoesNotOverwriteStock() throws Exception {
+        Long id = fixture.productId("TP001");
+        String staleEtag = etag(id);
+        inventoryService.exportStock("TP001", 5);
+
+        assertProblem(send(put("/api/products/{id}", id).header("If-Match", staleEtag),
+                food("TP001", "33000")), 412);
+
+        Product milk = products.findById(id).orElseThrow();
+        assertThat(milk.getQuantity()).isEqualTo(7);
+        assertThat(milk.getPrice()).isEqualByComparingTo("32000");
+    }
+
+    @Test
+    void currentIfMatchUpdatesAndReturnsNewEtag() throws Exception {
+        Long id = fixture.productId("TP001");
+        String etag = etag(id);
+
+        String newEtag = send(put("/api/products/{id}", id).header("If-Match", etag), food("TP001", "33000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(33000))
+                .andExpect(jsonPath("$.version").doesNotExist())
+                .andReturn().getResponse().getHeader("ETag");
+
+        assertThat(newEtag).isNotEqualTo(etag).isEqualTo(etag(id));
+        assertProblem(send(put("/api/products/{id}", id).header("If-Match", etag),
+                food("TP001", "34000")), 412);
+        send(put("/api/products/{id}", id).header("If-Match", newEtag), food("TP001", "34000"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -356,6 +397,14 @@ class ProductApiTest {
 
         assertThat(statuses).containsOnly(201, 409).containsOnlyOnce(201);
         assertThat(products.count()).isEqualTo(4);
+    }
+
+    private String etag(Long id) throws Exception {
+        String etag = mvc.perform(get("/api/products/{id}", id))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getHeader("ETag");
+        assertThat(etag).isNotBlank();
+        return etag;
     }
 
     private long deletedId() {

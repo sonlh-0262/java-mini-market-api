@@ -13,6 +13,7 @@ import jakarta.persistence.InheritanceType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.util.Locale;
 
@@ -40,6 +41,9 @@ public abstract class Product {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "category_id")
     private Category category;
+
+    @Version
+    private long version;
 
     protected Product() {
     }
@@ -125,5 +129,9 @@ public abstract class Product {
 
     void setCategory(Category category) {
         this.category = category;
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

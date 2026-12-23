@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class ProductControllerTest {
 
     private static final ProductResponse NOODLES = new ProductResponse(4L, "TP090", "Mì Hảo Hảo",
-            ProductType.FOOD, 100, new BigDecimal("4500"), new BigDecimal("0.05"), 1L);
+            ProductType.FOOD, 100, new BigDecimal("4500"), new BigDecimal("0.05"), 1L, 0L);
 
     @Autowired
     private MockMvc mvc;

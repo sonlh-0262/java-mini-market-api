@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
@@ -41,8 +43,8 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public ProductResponse get(@PathVariable Long id) {
-        return productService.findById(id);
+    public ResponseEntity<ProductResponse> get(@PathVariable Long id) {
+        return okWithEtag(productService.findById(id));
     }
 
     @PostMapping
@@ -54,13 +56,26 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
-    public ProductResponse update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
-        return productService.update(id, request);
+    public ResponseEntity<ProductResponse> update(@PathVariable Long id, @Valid @RequestBody ProductRequest request,
+                                                  ServletWebRequest webRequest) {
+        long version = productService.findById(id).version();
+        if (webRequest.checkNotModified(etag(version))) {
+            throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED);
+        }
+        return okWithEtag(productService.update(id, request, version));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         productService.delete(id);
+    }
+
+    private static ResponseEntity<ProductResponse> okWithEtag(ProductResponse product) {
+        return ResponseEntity.ok().eTag(etag(product.version())).body(product);
+    }
+
+    private static String etag(long version) {
+        return "\"" + version + "\"";
     }
 }
