@@ -1,0 +1,246 @@
+{
+  "info": {
+    "name": "Mini Market API - Products",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Lấy danh mục thực phẩm",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products?q=TP001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"foodCategoryId\", pm.response.json()[0].categoryId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lấy danh mục điện máy",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products?q=DM001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"electronicsCategoryId\", pm.response.json()[0].categoryId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tạo TP090",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"TP090\",\n  \"name\": \"Mì Hảo Hảo\",\n  \"type\": \"FOOD\",\n  \"quantity\": 100,\n  \"price\": 4500,\n  \"categoryId\": {{foodCategoryId}},\n  \"mfgDate\": \"2026-09-01\",\n  \"expDate\": \"2027-03-01\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"tp090Url\", pm.response.headers.get(\"Location\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tạo lại TP090",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"TP090\",\n  \"name\": \"Mì Hảo Hảo\",\n  \"type\": \"FOOD\",\n  \"quantity\": 100,\n  \"price\": 4500,\n  \"categoryId\": {{foodCategoryId}},\n  \"mfgDate\": \"2026-09-01\",\n  \"expDate\": \"2027-03-01\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sửa giá TP090",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{tp090Url}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"TP090\",\n  \"name\": \"Mì Hảo Hảo\",\n  \"type\": \"FOOD\",\n  \"quantity\": 100,\n  \"price\": 5000,\n  \"categoryId\": {{foodCategoryId}},\n  \"mfgDate\": \"2026-09-01\",\n  \"expDate\": \"2027-03-01\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"price\", () => pm.expect(pm.response.json().price).to.eql(5000));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Xóa TP090",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{tp090Url}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Xem lại TP090",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{tp090Url}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tạo DM090",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"DM090\",\n  \"name\": \"Ấm siêu tốc\",\n  \"type\": \"ELECTRONICS\",\n  \"quantity\": 5,\n  \"price\": 350000,\n  \"categoryId\": {{electronicsCategoryId}},\n  \"warrantyMonths\": 12,\n  \"powerKw\": 1.8\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"dm090Url\", pm.response.headers.get(\"Location\"));",
+              "pm.test(\"type, vatRate\", () => {",
+              "    pm.expect(pm.response.json().type).to.eql(\"ELECTRONICS\");",
+              "    pm.expect(pm.response.json().vatRate).to.eql(0.1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Xóa DM090",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{dm090Url}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "foodCategoryId",
+      "value": ""
+    },
+    {
+      "key": "electronicsCategoryId",
+      "value": ""
+    },
+    {
+      "key": "tp090Url",
+      "value": ""
+    },
+    {
+      "key": "dm090Url",
+      "value": ""
+    }
+  ]
+}
