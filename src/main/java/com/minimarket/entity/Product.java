@@ -47,13 +47,17 @@ public abstract class Product {
     protected Product(String code, String name, int quantity, BigDecimal price, Category category) {
         String normalizedCode = normalizeCode(code);
         requireText(normalizedCode, "product.code.required");
+        this.code = normalizedCode;
+        updateDetails(name, quantity, price, category);
+    }
+
+    void updateDetails(String name, int quantity, BigDecimal price, Category category) {
         requireText(name, "product.name.required");
         requireNonNull(price, "product.price.required");
         requireNonNull(category, "product.category.required");
         if (price.signum() <= 0) {
             throw new BusinessException("product.price.positive");
         }
-        this.code = normalizedCode;
         this.name = name;
         this.price = price;
         this.category = category;

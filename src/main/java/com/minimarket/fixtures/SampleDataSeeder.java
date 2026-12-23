@@ -32,13 +32,6 @@ public class SampleDataSeeder {
                 .toList());
     }
 
-    public void resetQuantities() {
-        fixture().forEach(f -> productRepository.findByCode(f.getCode()).ifPresent(p -> {
-            p.setQuantity(f.getQuantity());
-            productRepository.save(p);
-        }));
-    }
-
     private List<Product> fixture() {
         Category food = category("Thực phẩm");
         Category crockery = category("Đồ sứ");

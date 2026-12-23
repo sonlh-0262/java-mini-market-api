@@ -26,6 +26,13 @@ public class Crockery extends Product {
         this.importDate = importDate;
     }
 
+    public void update(String name, int quantity, BigDecimal price, Category category,
+                       String producer, LocalDate importDate) {
+        updateDetails(name, quantity, price, category);
+        this.producer = producer;
+        this.importDate = importDate;
+    }
+
     @Override
     public ProductType getType() {
         return ProductType.CROCKERY;

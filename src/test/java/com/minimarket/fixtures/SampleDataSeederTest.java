@@ -89,19 +89,14 @@ class SampleDataSeederTest {
     }
 
     @Test
-    void resetQuantitiesRestoresFixtureStock() {
-        seeder.seed();
-        Product milk = productRepository.findByCode("TP001").orElseThrow();
-        milk.setQuantity(0);
-        productRepository.save(milk);
-        Product bowl = productRepository.findByCode("SS001").orElseThrow();
-        bowl.setQuantity(1);
-        productRepository.save(bowl);
+    void devRunnerSeedsOnlyWhenDatabaseIsEmpty() {
+        DevDataRunner runner = new DevDataRunner(productRepository, categoryRepository, supplierRepository);
 
-        seeder.resetQuantities();
-
-        assertEquals(12, productRepository.findByCode("TP001").orElseThrow().getQuantity());
-        assertEquals(60, productRepository.findByCode("SS001").orElseThrow().getQuantity());
+        runner.run(null);
         assertEquals(12, productRepository.count());
+
+        productRepository.delete(productRepository.findByCode("TP003").orElseThrow());
+        runner.run(null);
+        assertEquals(11, productRepository.count());
     }
 }

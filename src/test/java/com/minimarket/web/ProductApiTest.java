@@ -1,0 +1,304 @@
+package com.minimarket.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.endsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.minimarket.entity.Electronics;
+import com.minimarket.entity.Food;
+import com.minimarket.entity.Product;
+import com.minimarket.fixtures.M3RestFixture;
+import com.minimarket.repository.ProductRepository;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class ProductApiTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private M3RestFixture fixture;
+
+    @Autowired
+    private ProductRepository products;
+
+    @BeforeEach
+    void setUp() {
+        fixture.load();
+    }
+
+    @AfterEach
+    void tearDown() {
+        fixture.clear();
+    }
+
+    @Test
+    void listReturnsFixture() throws Exception {
+        mvc.perform(get("/api/products"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$[*].code", contains("DM001", "SS001", "TP001")))
+                .andExpect(jsonPath("$[*].type", contains("ELECTRONICS", "CROCKERY", "FOOD")))
+                .andExpect(jsonPath("$[*].vatRate", contains(0.10, 0.10, 0.05)));
+    }
+
+    @Test
+    void getReturnsProductById() throws Exception {
+        Long id = fixture.productId("TP001");
+
+        mvc.perform(get("/api/products/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.code").value("TP001"))
+                .andExpect(jsonPath("$.quantity").value(12))
+                .andExpect(jsonPath("$.categoryId").value(fixture.categoryId("Thực phẩm")));
+    }
+
+    @Test
+    void unknownIdReturns404() throws Exception {
+        long unknownId = deletedId();
+
+        assertProblem(mvc.perform(get("/api/products/{id}", unknownId)), 404);
+        assertProblem(mvc.perform(delete("/api/products/{id}", unknownId)), 404);
+        assertProblem(send(put("/api/products/{id}", unknownId), food("TP090", "32000")), 404);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "FOOD, '', TP001",
+            "FOOD, SỮA, TP001",
+            "FOOD, ' tp001 ', TP001",
+            "ELECTRONICS, dm0, DM001",
+            "'', minh, SS001"
+    })
+    void listFiltersByTypeAndNameOrCode(String type, String keyword, String expectedCode) throws Exception {
+        mvc.perform(get("/api/products").param("type", type).param("q", keyword))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].code", contains(expectedCode)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"xyz", "%", "_"})
+    void listWithoutMatchReturnsEmptyArray(String keyword) throws Exception {
+        mvc.perform(get("/api/products").param("type", "FOOD").param("q", keyword))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", empty()));
+    }
+
+    @Test
+    void unknownTypeParameterReturns400() throws Exception {
+        assertProblem(mvc.perform(get("/api/products").param("type", "TOY")), 400);
+    }
+
+    @Test
+    void createUpdateDeleteFood() throws Exception {
+        String location = send(post("/api/products"), food("TP090", "4500"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("TP090"))
+                .andReturn().getResponse().getHeader("Location");
+        Long id = fixture.productId("TP090");
+        assertThat(location).endsWith("/api/products/" + id);
+
+        send(put(location), food("TP090", "5000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(5000));
+        assertThat(products.findById(id).orElseThrow().getPrice()).isEqualByComparingTo("5000");
+
+        mvc.perform(delete(location))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+        assertProblem(mvc.perform(get(location)), 404);
+        assertThat(products.existsByCode("TP090")).isFalse();
+    }
+
+    @Test
+    void createElectronicsStoresTypeFields() throws Exception {
+        send(post("/api/products"), """
+                {"code":"DM090","name":"Ấm siêu tốc","type":"ELECTRONICS","quantity":5,"price":350000,
+                 "categoryId":%d,"warrantyMonths":12,"powerKw":1.8}""".formatted(fixture.categoryId("Điện máy")))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", endsWith("/" + fixture.productId("DM090"))))
+                .andExpect(jsonPath("$.type").value("ELECTRONICS"))
+                .andExpect(jsonPath("$.vatRate").value(0.10));
+
+        Electronics saved = (Electronics) products.findByCode("DM090").orElseThrow();
+        assertThat(saved.getWarrantyMonths()).isEqualTo(12);
+        assertThat(saved.getPowerKw()).isEqualTo(1.8);
+    }
+
+    @Test
+    void electronicsWithoutTypeFieldsIsAccepted() throws Exception {
+        send(post("/api/products"), """
+                {"code":"DM090","name":"Quạt","type":"ELECTRONICS","quantity":0,"price":1,"categoryId":%d}"""
+                .formatted(fixture.categoryId("Điện máy")))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void putReplacesTypeFields() throws Exception {
+        Long id = fixture.productId("TP001");
+
+        send(put("/api/products/{id}", id), """
+                {"code":" tp001 ","name":"Sữa mới","type":"FOOD","quantity":7,"price":33000,
+                 "categoryId":%d,"expDate":"2027-02-01"}""".formatted(fixture.categoryId("Đồ sứ")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Sữa mới"))
+                .andExpect(jsonPath("$.quantity").value(7))
+                .andExpect(jsonPath("$.categoryId").value(fixture.categoryId("Đồ sứ")));
+
+        Food saved = (Food) products.findById(id).orElseThrow();
+        assertThat(saved.getMfgDate()).isNull();
+        assertThat(saved.getExpDate()).isEqualTo(LocalDate.parse("2027-02-01"));
+        assertThat(saved.getSupplier()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"TP001", "tp001", " TP001 "})
+    void duplicateCodeReturns409(String code) throws Exception {
+        assertProblem(send(post("/api/products"), food(code, "1000")), 409)
+                .andExpect(jsonPath("$.detail", containsString("TP001")));
+
+        assertUnchanged();
+    }
+
+    @Test
+    void changingCodeOrTypeReturns409() throws Exception {
+        Long id = fixture.productId("TP001");
+
+        assertProblem(send(put("/api/products/{id}", id), food("TP091", "1000")), 409);
+        assertProblem(send(put("/api/products/{id}", id),
+                food("TP001", "1000").replace("FOOD", "CROCKERY")), 409);
+
+        assertUnchanged();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "\"quantity\":100      | \"quantity\":-1",
+            "\"quantity\":100      | \"qty\":100",
+            "\"price\":4500        | \"price\":0",
+            "\"price\":4500        | \"price\":12345678901",
+            "\"FOOD\"              | \"TOY\"",
+            "\"FOOD\"              | null",
+            "\"TP090\"             | null",
+            "\"TP090\"             | \"\"",
+            "\"TP090\"             | \"   \"",
+            "\"TP090\"             | \"F001\"",
+            "\"Mì Hảo Hảo\"        | null",
+            "\"Mì Hảo Hảo\"        | \"\"",
+            "\"Mì Hảo Hảo\"        | \"   \"",
+            "\"2027-03-01\"        | \"2026-08-31\"",
+            "\"categoryId\":       | \"categoryId\":-",
+            "\"supplierId\":       | \"supplierId\":-",
+            "}                     | ''"
+    })
+    void invalidBodyReturns400(String valid, String invalid) throws Exception {
+        String body = food("TP090", "4500");
+        String broken = body.replace(valid, invalid);
+        assertThat(broken).isNotEqualTo(body);
+
+        assertProblem(send(post("/api/products"), broken), 400);
+        assertProblem(send(put("/api/products/{id}", fixture.productId("TP001")),
+                broken.replace("TP090", "TP001")), 400);
+
+        assertUnchanged();
+    }
+
+    @Test
+    void wrongContentTypeReturns415() throws Exception {
+        assertProblem(mvc.perform(post("/api/products").contentType(MediaType.TEXT_PLAIN)
+                .content(food("TP090", "4500"))), 415);
+
+        assertUnchanged();
+    }
+
+    @Test
+    void concurrentCreatesWithSameCodeKeepOneProduct() throws Exception {
+        int threads = 10;
+        String body = food("TP090", "4500");
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        List<Future<Integer>> results = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            results.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/products"), body).andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        pool.shutdown();
+        assertThat(pool.awaitTermination(60, TimeUnit.SECONDS)).isTrue();
+        List<Integer> statuses = new ArrayList<>();
+        for (Future<Integer> result : results) {
+            statuses.add(result.get());
+        }
+
+        assertThat(statuses).containsOnly(201, 409).containsOnlyOnce(201);
+        assertThat(products.count()).isEqualTo(4);
+    }
+
+    private long deletedId() {
+        Long id = fixture.productId("DM001");
+        products.deleteById(id);
+        return id;
+    }
+
+    private String food(String code, String price) {
+        return """
+                {"code":"%s","name":"Mì Hảo Hảo","type":"FOOD","quantity":100,"price":%s,"categoryId":%d,
+                 "mfgDate":"2026-09-01","expDate":"2027-03-01","supplierId":%d}"""
+                .formatted(code, price, fixture.categoryId("Thực phẩm"), fixture.supplierId());
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String body) throws Exception {
+        return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private static ResultActions assertProblem(ResultActions result, int status) throws Exception {
+        return result.andExpect(status().is(status))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(status));
+    }
+
+    private void assertUnchanged() {
+        assertThat(products.count()).isEqualTo(3);
+        Product milk = products.findByCode("TP001").orElseThrow();
+        assertThat(milk.getName()).isEqualTo("Sữa tươi Vinamilk");
+        assertThat(milk.getQuantity()).isEqualTo(12);
+        assertThat(milk.getPrice()).isEqualByComparingTo("32000");
+    }
+}

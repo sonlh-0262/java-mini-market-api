@@ -43,6 +43,19 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Slice<Product> findByNameContainingIgnoreCase(String keyword, Pageable pageable);
 
+    @Query("""
+            select p from Product p
+            where locate(lower(:keyword), lower(p.name)) > 0 or locate(upper(:keyword), p.code) > 0
+            order by p.code""")
+    List<Product> searchByKeyword(@Param("keyword") String keyword);
+
+    @Query("""
+            select p from Product p
+            where type(p) = :type
+              and (locate(lower(:keyword), lower(p.name)) > 0 or locate(upper(:keyword), p.code) > 0)
+            order by p.code""")
+    List<Product> searchByType(@Param("type") Class<? extends Product> type, @Param("keyword") String keyword);
+
     Window<Product> findFirst5ByOrderByIdAsc(ScrollPosition position);
 
     List<ProductSummary> findByQuantityLessThan(int threshold);
@@ -73,6 +86,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByCategoryName(String name);
 
+    List<Product> findByCategoryIdOrderByCode(Long categoryId);
+
     Page<Product> findByCategoryId(Long categoryId, Pageable pageable);
 
     @Query("select p from Product p join p.category c "
@@ -83,6 +98,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             countQuery = "select count(*) from products where quantity < :threshold",
             nativeQuery = true)
     Page<Product> findLowStockNative(@Param("threshold") int threshold, Pageable pageable);
+
+    @Modifying
+    @Query("delete from Product p where p.id = :id")
+    int removeById(@Param("id") Long id);
 
     @Modifying(clearAutomatically = true)
     @Query("update Product p set p.price = p.price * :factor where p.category.id = :categoryId")

@@ -20,12 +20,22 @@ public class Electronics extends Product {
     }
 
     public Electronics(String code, String name, int quantity, BigDecimal price, Category category,
-                       int warrantyMonths, double powerKw) {
+                       Integer warrantyMonths, Double powerKw) {
         super(code, name, quantity, price, category);
-        if (warrantyMonths < 0) {
+        updateElectronics(warrantyMonths, powerKw);
+    }
+
+    public void update(String name, int quantity, BigDecimal price, Category category,
+                       Integer warrantyMonths, Double powerKw) {
+        updateDetails(name, quantity, price, category);
+        updateElectronics(warrantyMonths, powerKw);
+    }
+
+    private void updateElectronics(Integer warrantyMonths, Double powerKw) {
+        if (warrantyMonths != null && warrantyMonths < 0) {
             throw new BusinessException("electronics.warranty.non-negative");
         }
-        if (powerKw < 0) {
+        if (powerKw != null && powerKw < 0) {
             throw new BusinessException("electronics.power.non-negative");
         }
         this.warrantyMonths = warrantyMonths;
