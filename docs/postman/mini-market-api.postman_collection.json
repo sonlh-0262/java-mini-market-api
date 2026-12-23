@@ -103,6 +103,26 @@
       ]
     },
     {
+      "name": "Lấy ETag TP090",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{tp090Url}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"tp090Etag\", pm.response.headers.get(\"ETag\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Sửa giá TP090",
       "request": {
         "method": "PUT",
@@ -110,6 +130,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "If-Match",
+            "value": "{{tp090Etag}}"
           }
         ],
         "url": "{{tp090Url}}",
@@ -126,6 +150,38 @@
             "exec": [
               "pm.test(\"200\", () => pm.response.to.have.status(200));",
               "pm.test(\"price\", () => pm.expect(pm.response.json().price).to.eql(5000));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sửa TP090 bằng ETag cũ",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "If-Match",
+            "value": "{{tp090Etag}}"
+          }
+        ],
+        "url": "{{tp090Url}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"TP090\",\n  \"name\": \"Mì Hảo Hảo\",\n  \"type\": \"FOOD\",\n  \"quantity\": 100,\n  \"price\": 5000,\n  \"categoryId\": {{foodCategoryId}},\n  \"mfgDate\": \"2026-09-01\",\n  \"expDate\": \"2027-03-01\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"412\", () => pm.response.to.have.status(412));"
             ]
           }
         }

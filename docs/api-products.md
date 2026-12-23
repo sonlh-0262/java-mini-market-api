@@ -7,7 +7,7 @@
 | `GET /api/products?type=&q=&page=&size=&sort=` | — | 200, `content` (có thể rỗng) + `page` | 400 `type` sai, `sort` ngoài danh sách, `page` quá lớn |
 | `GET /api/products/{id}` | — | 200 + `ETag`; 304 khi `If-None-Match` còn khớp | 404 |
 | `POST /api/products` | `ProductRequest` | 201 + `Location` | 400, 409 trùng mã, 415 |
-| `PUT /api/products/{id}` | `ProductRequest` | 200 | 400, 404, 409 đổi mã hoặc đổi loại, 415 |
+| `PUT /api/products/{id}` | `ProductRequest` | 200 + `ETag` mới | 400, 404, 409 đổi mã hoặc đổi loại, 412 `If-Match` đã cũ, 415 |
 | `DELETE /api/products/{id}` | — | 204 | 404 |
 | `GET /api/categories/{id}/products` | — | 200, mảng JSON (có thể rỗng) | 404 danh mục không tồn tại |
 
@@ -15,7 +15,9 @@
 - `page` từ 0; `size` mặc định 20, tối đa 100; `sort` mặc định `name`, chỉ nhận `code`, `name`, `price`, `quantity`. Giá trị bằng nhau được xếp tiếp theo `id`.
 - `code` được chuẩn hóa (bỏ khoảng trắng hai đầu, viết hoa) rồi mới kiểm `TP|SS|DM` + 3 chữ số.
 - `PUT` thay thế toàn bộ: trường không gửi sẽ thành `null`.
-- Giới hạn hiện tại: `PUT` ghi đè cả `quantity`. Nếu tồn kho vừa thay đổi sau khi client đọc, giá trị cũ client gửi lên sẽ đè số mới.
+- `ETag` của một sản phẩm là số phiên bản (`@Version`), tăng ở mọi lần sửa, kể cả nhập, xuất kho và tăng giá hàng loạt.
+- Client nên gửi `If-Match: <ETag đã đọc>` khi `PUT`. Nếu sản phẩm đã đổi sau khi đọc, server trả 412 và không ghi, nên không đè tồn kho mới.
+- `PUT` không có `If-Match` vẫn được nhận và ghi đè, kể cả `quantity`: server không biết client đọc bản nào. Hai request cùng ghi một lúc thì request thua nhận 409.
 - Lỗi trả `application/problem+json`.
 
 ## Kết quả request sai
@@ -61,8 +63,9 @@ $categoryId = (Invoke-RestMethod "${api}?q=TP001").content[0].categoryId
 | `?size=100000` | `"size":100` |
 | `GET /api/products/{id}` kèm `If-None-Match` cũ | 304, không body |
 | Như trên, sau khi `PUT` sửa giá | 200, `ETag` mới |
+| `PUT` kèm `If-Match` cũ | 412, dữ liệu không đổi |
 
-`ShallowEtagHeaderFilter` tính ETag từ body nên vẫn chạy truy vấn, chỉ tiết kiệm băng thông.
+`GET /api/products/{id}` dùng ETag theo phiên bản; danh sách dùng ETag do `ShallowEtagHeaderFilter` tính từ body. Cả hai vẫn chạy truy vấn, chỉ tiết kiệm băng thông.
 
 ## Chạy lại
 
