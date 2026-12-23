@@ -44,3 +44,79 @@ Nghiệp vụ M2 không đổi: toàn bộ test M2 vẫn pass sau khi chuyển, 
 ## Dữ liệu mẫu
 
 `DevDataRunner` chỉ chạy ở profile `dev` và chỉ nạp khi bảng `products` trống. Profile `test` không nạp dữ liệu; mỗi test tự nạp fixture và tự xóa.
+
+# Bài 6: Boot trên project đang chạy
+
+## Đối chiếu với start.spring.io
+
+Project mẫu chọn Maven, Java 21 và các mục Web, Data JPA, Validation, Actuator, H2, MySQL, DevTools. Chỉ đối chiếu, không tạo lại project.
+
+| | start.spring.io | Repo |
+|---|---|---|
+| Parent | `spring-boot-starter-parent`, bản mặc định 4.2.1 (23/12/2026) | Giữ 4.1.1 theo học phần |
+| Starter webmvc, data-jpa, validation, actuator | Có | Có; Bài 6 thêm actuator |
+| `mysql-connector-j` | runtime | runtime |
+| `h2` | runtime, kèm `spring-boot-h2console` | test: dev dùng MySQL, H2 chỉ phục vụ test |
+| `spring-boot-devtools` | Có | Không dùng |
+| Starter test | webmvc, data-jpa, validation, actuator | Chỉ webmvc-test: test JPA và Actuator dùng `@SpringBootTest` |
+| `aspectjweaver` | Không | Giữ cho AOP của Bài 2 |
+| `spring-boot-maven-plugin` | Có | Có |
+
+## Phần Boot tự cấu hình
+
+Xem bằng `/actuator/beans` và `/actuator/conditions`.
+
+| Thành phần | Spring thuần | Lớp tạo bean trong Boot |
+|---|---|---|
+| `dataSource` | `DataLabConfig`, `MysqlDataSource` không pool | `DataSourceAutoConfiguration`, HikariCP |
+| `entityManagerFactory`, `transactionManager` | `DataLabConfig` | `HibernateJpaAutoConfiguration` |
+| Repository | `@EnableJpaRepositories` | `DataJpaRepositoriesAutoConfiguration` |
+| `@Transactional` | `@EnableTransactionManagement` | `TransactionAutoConfiguration` |
+| `dispatcherServlet` | Chưa có | `DispatcherServletAutoConfiguration` |
+| Tomcat nhúng | Chưa có | `TomcatServletWebServerAutoConfiguration` |
+
+## Ba cách chạy
+
+Đặt `DB_PASSWORD` trước khi chạy.
+
+| Cách | Lệnh |
+|---|---|
+| IDE | Chạy `MiniMarketApiApplication` với profile `dev` |
+| Maven | `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` |
+| Jar | `./mvnw clean package`, rồi `java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev` |
+
+Mỗi cách kiểm bằng `curl -i http://localhost:8080/actuator/health`, mong đợi 200 và `"status":"UP"`.
+
+## Starter và component scan
+
+`./mvnw dependency:tree`:
+
+- `spring-boot-starter-webmvc` kéo theo `spring-boot-starter-tomcat`, `tools.jackson.core:jackson-databind` 3.1.5.
+- `spring-boot-starter-data-jpa` kéo theo `hibernate-core` 7.4.5.Final, `HikariCP` 7.0.2.
+
+Thử trên bản sao của project, sau đó bỏ bản sao:
+
+| Thay đổi | Khởi động | `/actuator/health` | `GET /api/products/{id}` |
+|---|---|---|---|
+| Không đổi | Được | UP | 200 |
+| `ProductController` sang `com.example.web` | Được | UP | 404 |
+| Lớp main sang `com.minimarket.app` | Được | UP | 404 |
+
+Health UP không chứng minh controller đã được quét; phải gọi API.
+
+## Actuator
+
+| Profile | Mở qua HTTP |
+|---|---|
+| `dev` | `health` kèm chi tiết, `info` có tên và phiên bản |
+| Khác | Chỉ `health`, không chi tiết |
+
+Bật tạm để quan sát, chỉ nghe trên máy local. Tắt ứng dụng là hết, không sửa file cấu hình:
+
+```bash
+java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev --server.address=127.0.0.1 --management.endpoints.web.exposure.include=health,info,beans,conditions,mappings
+```
+
+Đổi cổng tạm bằng `--server.port=8081`; bỏ tham số thì về 8080.
+
+Khi thêm Security ở Bài 10: `/actuator/health` có thể cần `permitAll`; `beans`, `env`, `conditions` không được mở public.
