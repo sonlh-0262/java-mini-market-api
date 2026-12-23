@@ -5,8 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.AppConfig;
-import com.minimarket.config.TestDataLabConfig;
+import com.minimarket.MiniMarketApiApplication;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.fixtures.M2Fixture;
 import com.minimarket.repository.CategoryRepository;
@@ -28,21 +27,23 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
 
 class AuditAspectTest {
 
-    private AnnotationConfigApplicationContext ctx;
+    private ConfigurableApplicationContext ctx;
     private InventoryService inventoryService;
     private ProductService productService;
     private AuditLog auditLog;
 
     @BeforeEach
     void setUp() {
-        ctx = new AnnotationConfigApplicationContext();
-        ctx.register(AppConfig.class, TestDataLabConfig.class);
-        ctx.registerBean(StockReservation.class);
-        ctx.refresh();
+        ctx = new SpringApplicationBuilder(MiniMarketApiApplication.class, StockReservation.class)
+                .web(WebApplicationType.NONE)
+                .profiles("test")
+                .run();
         M2Fixture.load(ctx.getBean(ProductRepository.class), ctx.getBean(CategoryRepository.class),
                 ctx.getBean(SupplierRepository.class));
         inventoryService = ctx.getBean(InventoryService.class);

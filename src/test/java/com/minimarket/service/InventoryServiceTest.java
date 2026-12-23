@@ -5,27 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Food;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.CategoryRepository;
-import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = TestDataLabConfig.class)
+@SpringBootTest
+@ActiveProfiles("test")
 @Transactional
 class InventoryServiceTest {
 
@@ -33,7 +30,7 @@ class InventoryServiceTest {
     private ProductRepository repo;
 
     @Autowired
-    private FoodRepository foodRepository;
+    private ProductService productService;
 
     @Autowired
     private CategoryRepository categoryRepository;
@@ -43,7 +40,7 @@ class InventoryServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new InventoryService(repo, new ProductService(repo, foodRepository), events::add, 5);
+        service = new InventoryService(repo, productService, events::add, 5);
         Category food = categoryRepository.save(new Category("Thực phẩm"));
         repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
     }

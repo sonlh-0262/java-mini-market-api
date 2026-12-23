@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: mini-market-api
+  jpa:
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true

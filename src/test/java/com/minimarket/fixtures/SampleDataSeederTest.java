@@ -3,7 +3,6 @@ package com.minimarket.fixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.entity.Product;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
@@ -11,15 +10,14 @@ import com.minimarket.repository.SupplierRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = TestDataLabConfig.class)
+@SpringBootTest
+@ActiveProfiles("test")
 class SampleDataSeederTest {
 
     @Autowired

@@ -3,7 +3,6 @@ package com.minimarket.repository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.dto.CategoryView;
 import com.minimarket.dto.ProductListItem;
 import com.minimarket.entity.Category;
@@ -25,25 +24,21 @@ import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.ComponentScan.Filter;
-import org.springframework.context.annotation.FilterType;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 import org.springframework.data.repository.Repository;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = {TestDataLabConfig.class, ProductService.class, CategoryService.class,
-        NPlusOneTest.CollectionPagingConfig.class})
+@SpringBootTest
+@ActiveProfiles("test")
 class NPlusOneTest {
 
     @Autowired
@@ -61,7 +56,6 @@ class NPlusOneTest {
     @Autowired
     private CategoryService categoryService;
 
-    @Autowired
     private CategoryPagingRepository categoryPagingRepository;
 
     @Autowired
@@ -83,6 +77,8 @@ class NPlusOneTest {
         tx = new TransactionTemplate(transactionManager);
         M2Fixture.load(productRepository, categoryRepository, supplierRepository);
         statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        categoryPagingRepository = new JpaRepositoryFactory(entityManager)
+                .getRepository(CategoryPagingRepository.class);
         categoryCount = categoryRepository.count();
     }
 
@@ -212,10 +208,5 @@ class NPlusOneTest {
         @Query(value = "select c from Category c left join fetch c.products",
                 countQuery = "select count(c) from Category c")
         Page<Category> findAllWithProducts(Pageable pageable);
-    }
-
-    @EnableJpaRepositories(considerNestedRepositories = true,
-            includeFilters = @Filter(type = FilterType.ASSIGNABLE_TYPE, classes = CategoryPagingRepository.class))
-    static class CollectionPagingConfig {
     }
 }
