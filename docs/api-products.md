@@ -15,6 +15,7 @@
 - `page` từ 0; `size` mặc định 20, tối đa 100; `sort` mặc định `name`, chỉ nhận `code`, `name`, `price`, `quantity`. Giá trị bằng nhau được xếp tiếp theo `id`.
 - `code` được chuẩn hóa (bỏ khoảng trắng hai đầu, viết hoa) rồi mới kiểm `TP|SS|DM` + 3 chữ số.
 - `PUT` thay thế toàn bộ: trường không gửi sẽ thành `null`.
+- Giới hạn hiện tại: `PUT` ghi đè cả `quantity`. Nếu tồn kho vừa thay đổi sau khi client đọc, giá trị cũ client gửi lên sẽ đè số mới.
 - Lỗi trả `application/problem+json`.
 
 ## Kết quả request sai
@@ -24,6 +25,7 @@ Chạy bằng curl với profile `dev`. Số sản phẩm trong DB không đổi
 | Request | Mã nhận được |
 |---|---|
 | `POST` với `"quantity": -1` | 400 |
+| `POST` với `"quantity": 5.7` | 400 |
 | `POST` với `"price": 0` | 400 |
 | `POST` với `"type": "TOY"` | 400 |
 | `POST` với JSON thiếu dấu `}` | 400 |

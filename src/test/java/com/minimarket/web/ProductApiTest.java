@@ -174,6 +174,13 @@ class ProductApiTest {
     }
 
     @Test
+    void ignoreCaseOnNumericSortIsAccepted() throws Exception {
+        mvc.perform(get("/api/products?sort=price,desc,ignorecase"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].code", contains("DM001", "SS001", "TP001")));
+    }
+
+    @Test
     void etagIsReusedUntilProductChanges() throws Exception {
         Long id = fixture.productId("TP001");
         String etag = mvc.perform(get("/api/products/{id}", id))
@@ -238,6 +245,15 @@ class ProductApiTest {
     }
 
     @Test
+    void infinitePowerReturns400() throws Exception {
+        assertProblem(send(post("/api/products"), """
+                {"code":"DM090","name":"Quạt","type":"ELECTRONICS","quantity":0,"price":1,"categoryId":%d,
+                 "powerKw":1e999}""".formatted(fixture.categoryId("Điện máy"))), 400);
+
+        assertUnchanged();
+    }
+
+    @Test
     void putReplacesTypeFields() throws Exception {
         Long id = fixture.productId("TP001");
 
@@ -279,6 +295,8 @@ class ProductApiTest {
     @CsvSource(delimiter = '|', value = {
             "\"quantity\":100      | \"quantity\":-1",
             "\"quantity\":100      | \"qty\":100",
+            "\"quantity\":100      | \"quantity\":5.7",
+            "\"FOOD\"              | 0",
             "\"price\":4500        | \"price\":0",
             "\"price\":4500        | \"price\":12345678901",
             "\"FOOD\"              | \"TOY\"",

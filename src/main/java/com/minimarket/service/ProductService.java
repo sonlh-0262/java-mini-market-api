@@ -182,24 +182,26 @@ public class ProductService {
     }
 
     private static Pageable safePageable(Pageable pageable) {
-        for (Sort.Order order : pageable.getSort()) {
-            if (!SORT_FIELDS.contains(order.getProperty())) {
-                throw new BusinessException("product.sort.invalid", order.getProperty());
-            }
-        }
+        List<Sort.Order> orders = pageable.getSort().stream()
+                .map(order -> sortOrder(order.getProperty(), order.getDirection()))
+                .toList();
         if (pageable.getOffset() > Integer.MAX_VALUE) {
             throw new BusinessException("product.page.invalid");
         }
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                pageable.getSort().and(Sort.by("id")));
+                Sort.by(orders).and(Sort.by("id")));
     }
 
     private static PageRequest pageRequest(int page, int size, String sortField, Sort.Direction direction) {
-        if (sortField == null || !SORT_FIELDS.contains(sortField)) {
-            throw new BusinessException("product.sort.invalid", sortField);
-        }
-        Sort sort = Sort.by(direction, sortField).and(Sort.by("id"));
+        Sort sort = Sort.by(sortOrder(sortField, direction)).and(Sort.by("id"));
         return PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), sort);
+    }
+
+    private static Sort.Order sortOrder(String field, Sort.Direction direction) {
+        if (field == null || !SORT_FIELDS.contains(field)) {
+            throw new BusinessException("product.sort.invalid", field);
+        }
+        return new Sort.Order(direction, field);
     }
 
     static Class<? extends Product> entityClass(ProductType type) {

@@ -35,7 +35,7 @@ public class Electronics extends Product {
         if (warrantyMonths != null && warrantyMonths < 0) {
             throw new BusinessException("electronics.warranty.non-negative");
         }
-        if (powerKw != null && powerKw < 0) {
+        if (powerKw != null && (powerKw < 0 || !Double.isFinite(powerKw))) {
             throw new BusinessException("electronics.power.non-negative");
         }
         this.warrantyMonths = warrantyMonths;

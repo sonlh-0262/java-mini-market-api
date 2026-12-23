@@ -7,6 +7,12 @@ spring:
     web:
       pageable:
         max-page-size: 100
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
   mvc:
     problemdetails:
       enabled: true
