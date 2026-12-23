@@ -18,7 +18,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"200\", () => pm.response.to.have.status(200));",
-              "pm.collectionVariables.set(\"foodCategoryId\", pm.response.json()[0].categoryId);"
+              "pm.collectionVariables.set(\"foodCategoryId\", pm.response.json().content[0].categoryId);",
+              "pm.collectionVariables.set(\"tp001Id\", pm.response.json().content[0].id);"
             ]
           }
         }
@@ -38,7 +39,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"200\", () => pm.response.to.have.status(200));",
-              "pm.collectionVariables.set(\"electronicsCategoryId\", pm.response.json()[0].categoryId);"
+              "pm.collectionVariables.set(\"electronicsCategoryId\", pm.response.json().content[0].categoryId);"
             ]
           }
         }
@@ -219,6 +220,112 @@
           }
         }
       ]
+    },
+    {
+      "name": "Trang 1, giá giảm dần",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products?page=1&size=5&sort=price,desc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"page\", () => {",
+              "    pm.expect(pm.response.json().page.size).to.eql(5);",
+              "    pm.expect(pm.response.json().page.number).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kích thước trang tối đa 100",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products?size=100000"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"size\", () => pm.expect(pm.response.json().page.size).to.eql(100));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trường sắp xếp không hợp lệ",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products?sort=abc,asc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lấy ETag",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"etag\", pm.response.headers.get(\"ETag\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gửi lại ETag",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "If-None-Match",
+            "value": "{{etag}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"304\", () => pm.response.to.have.status(304));"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -240,6 +347,14 @@
     },
     {
       "key": "dm090Url",
+      "value": ""
+    },
+    {
+      "key": "tp001Id",
+      "value": ""
+    },
+    {
+      "key": "etag",
       "value": ""
     }
   ]
