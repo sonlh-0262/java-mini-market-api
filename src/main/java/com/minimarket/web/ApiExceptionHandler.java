@@ -4,6 +4,12 @@ import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ConflictException;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.exception.NotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -13,6 +19,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     private final ErrorMessageResolver messageResolver;
 
@@ -36,8 +44,21 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler({DataIntegrityViolationException.class, OptimisticLockingFailureException.class})
-    public ProblemDetail handleDataConflict() {
-        return problem(HttpStatus.CONFLICT, new ConflictException("data.conflict"));
+    public ProblemDetail handleWriteFailure(DataAccessException ex, HttpServletRequest request) {
+        log.warn("{} {} {}", request.getMethod(), request.getRequestURI(),
+                ex.getMostSpecificCause().getClass().getName());
+        boolean conflict = ex instanceof OptimisticLockingFailureException
+                || ex.getCause() instanceof ConstraintViolationException cause
+                && cause.getKind() == ConstraintKind.UNIQUE;
+        return conflict
+                ? problem(HttpStatus.CONFLICT, new BusinessException("data.conflict"))
+                : problem(HttpStatus.INTERNAL_SERVER_ERROR, new BusinessException("server.error"));
+    }
+
+    @ExceptionHandler
+    public ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) {
+        log.error("{} {}", request.getMethod(), request.getRequestURI(), ex);
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, new BusinessException("server.error"));
     }
 
     private ProblemDetail problem(HttpStatus status, BusinessException ex) {

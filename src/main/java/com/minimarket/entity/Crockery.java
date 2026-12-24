@@ -22,13 +22,17 @@ public class Crockery extends Product {
     public Crockery(String code, String name, int quantity, BigDecimal price, Category category,
                     String producer, LocalDate importDate) {
         super(code, name, quantity, price, category);
-        this.producer = producer;
-        this.importDate = importDate;
+        updateCrockery(producer, importDate);
     }
 
     public void update(String name, int quantity, BigDecimal price, Category category,
                        String producer, LocalDate importDate) {
         updateDetails(name, quantity, price, category);
+        updateCrockery(producer, importDate);
+    }
+
+    private void updateCrockery(String producer, LocalDate importDate) {
+        requireValidYear(importDate);
         this.producer = producer;
         this.importDate = importDate;
     }

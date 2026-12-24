@@ -15,6 +15,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Locale;
 
 @Entity
@@ -77,6 +78,12 @@ public abstract class Product {
     private static void requireText(String value, String key) {
         if (value == null || value.isBlank()) {
             throw new BusinessException(key);
+        }
+    }
+
+    static void requireValidYear(LocalDate date) {
+        if (date != null && (date.getYear() < 1000 || date.getYear() > 9999)) {
+            throw new BusinessException("product.date.year-range");
         }
     }
 

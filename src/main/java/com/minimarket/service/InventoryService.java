@@ -1,6 +1,7 @@
 package com.minimarket.service;
 
 import com.minimarket.aspect.Audited;
+import com.minimarket.autoconfigure.LowStockProperties;
 import com.minimarket.dto.CategoryStockReport;
 import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Product;
@@ -8,7 +9,6 @@ import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.ProductRepository;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,16 +19,16 @@ public class InventoryService {
     private final ProductRepository productRepository;
     private final ProductService productService;
     private final ApplicationEventPublisher events;
-    private final int lowStockThreshold;
+    private final LowStockProperties lowStockProperties;
 
     public InventoryService(ProductRepository productRepository,
                             ProductService productService,
                             ApplicationEventPublisher events,
-                            @Value("${minimarket.low-stock-threshold}") int lowStockThreshold) {
+                            LowStockProperties lowStockProperties) {
         this.productRepository = productRepository;
         this.productService = productService;
         this.events = events;
-        this.lowStockThreshold = lowStockThreshold;
+        this.lowStockProperties = lowStockProperties;
     }
 
     @Audited(action = "IMPORT")
@@ -56,7 +56,7 @@ public class InventoryService {
                     product.getCode(), product.getQuantity(), qty);
         }
         Product product = productService.getByCode(code);
-        if (product.getQuantity() < lowStockThreshold) {
+        if (product.getQuantity() < lowStockProperties.threshold()) {
             events.publishEvent(new LowStockEvent(product));
         }
         return new StockChange(product.getCode(), product.getQuantity() + qty, product.getQuantity());

@@ -3,6 +3,7 @@ package com.minimarket.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.minimarket.autoconfigure.LowStockProperties;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Crockery;
 import com.minimarket.exception.BusinessException;
@@ -105,7 +106,7 @@ class InventoryServiceConcurrencyTest {
 
         @Bean
         InventoryService secondNode(ProductRepository repo, ProductService productService) {
-            return new InventoryService(repo, productService, event -> { }, 5);
+            return new InventoryService(repo, productService, event -> { }, new LowStockProperties(false, 5));
         }
     }
 }

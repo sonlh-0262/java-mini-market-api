@@ -5,6 +5,8 @@ spring:
     name: mini-market-api
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  messages:
+    fallback-to-system-locale: false
   jpa:
     open-in-view: false
   data:
@@ -20,3 +22,6 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+minimarket:
+  low-stock:
+    threshold: 5

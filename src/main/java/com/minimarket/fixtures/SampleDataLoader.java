@@ -31,9 +31,7 @@ public class SampleDataLoader implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (productRepository.count() == 0) {
-            new SampleDataSeeder(productRepository, categoryRepository, supplierRepository).seed();
-        }
+        new SampleDataSeeder(productRepository, categoryRepository, supplierRepository).seed();
     }
 
     @EventListener(ApplicationReadyEvent.class)

@@ -40,6 +40,8 @@ public class Food extends Product {
     }
 
     private void updateFood(LocalDate mfgDate, LocalDate expDate, Supplier supplier) {
+        requireValidYear(mfgDate);
+        requireValidYear(expDate);
         if (mfgDate != null && expDate != null && expDate.isBefore(mfgDate)) {
             throw new BusinessException("food.exp-date.before-mfg-date");
         }

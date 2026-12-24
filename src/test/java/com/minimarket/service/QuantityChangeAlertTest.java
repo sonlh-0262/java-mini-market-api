@@ -1,12 +1,12 @@
 package com.minimarket.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.minimarket.autoconfigure.LowStockNotifier;
-import com.minimarket.autoconfigure.LowStockProperties;
 import com.minimarket.dto.ProductRequest;
 import com.minimarket.entity.Product;
 import com.minimarket.entity.ProductType;
@@ -16,14 +16,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties = "minimarket.low-stock.enabled=true")
+@SpringBootTest(properties = {"minimarket.low-stock.enabled=true", "minimarket.low-stock.threshold=10"})
 @ActiveProfiles("test")
 class QuantityChangeAlertTest {
 
@@ -40,7 +39,10 @@ class QuantityChangeAlertTest {
     private PlatformTransactionManager transactionManager;
 
     @Autowired
-    private LowStockProperties properties;
+    private InventoryService inventoryService;
+
+    @MockitoSpyBean
+    private EmailStockAlertNotifier exportNotifier;
 
     @MockitoSpyBean
     private LowStockNotifier notifier;
@@ -85,8 +87,10 @@ class QuantityChangeAlertTest {
     }
 
     @Test
-    void thresholdIsSharedWithInventoryService(@Value("${minimarket.low-stock-threshold}") int threshold) {
-        assertThat(properties.threshold()).isEqualTo(threshold);
+    void configuredThresholdAlsoAppliesToExport() {
+        inventoryService.exportStock("TP001", 3);
+
+        verify(exportNotifier).lowStock(any());
     }
 
     private void updateQuantity(int quantity) {

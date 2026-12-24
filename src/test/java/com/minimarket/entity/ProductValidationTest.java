@@ -29,6 +29,12 @@ class ProductValidationTest {
     }
 
     @Test
+    void importDateOutsideDatabaseRangeIsRejected() {
+        assertKey("product.date.year-range",
+                () -> new Crockery("SS001", "Bát", 1, price, category, null, LocalDate.of(10000, 1, 1)));
+    }
+
+    @Test
     void electronicsNegativeWarrantyOrPowerIsRejected() {
         assertKey("electronics.warranty.non-negative",
                 () -> new Electronics("DM001", "Nồi", 1, price, category, -1, 0.7));

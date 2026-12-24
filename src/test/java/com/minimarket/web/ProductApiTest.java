@@ -98,6 +98,7 @@ class ProductApiTest {
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.code").value("TP001"))
                 .andExpect(jsonPath("$.quantity").value(12))
+                .andExpect(jsonPath("$.supplierId").value(fixture.supplierId()))
                 .andExpect(jsonPath("$.categoryId").value(fixture.categoryId("Thực phẩm")));
     }
 
@@ -107,7 +108,7 @@ class ProductApiTest {
 
         assertProblem(mvc.perform(get("/api/products/{id}", unknownId)), 404);
         assertProblem(mvc.perform(delete("/api/products/{id}", unknownId)), 404);
-        assertProblem(send(put("/api/products/{id}", unknownId), food("TP090", "32000")), 404);
+        assertProblem(send(put("/api/products/{id}", unknownId).header("If-Match", "\"0\""), food("TP090", "32000")), 404);
     }
 
     @ParameterizedTest
@@ -201,7 +202,7 @@ class ProductApiTest {
                 .andExpect(status().isNotModified())
                 .andExpect(content().string(""));
 
-        send(put("/api/products/{id}", id), food("TP001", "33000")).andExpect(status().isOk());
+        send(putCurrent(id), food("TP001", "33000")).andExpect(status().isOk());
 
         mvc.perform(get("/api/products/{id}", id).header("If-None-Match", etag))
                 .andExpect(status().isOk())
@@ -216,11 +217,36 @@ class ProductApiTest {
         inventoryService.exportStock("TP001", 5);
 
         assertProblem(send(put("/api/products/{id}", id).header("If-Match", staleEtag),
-                food("TP001", "33000")), 412);
+                food("TP001", "33000")), 412)
+                .andExpect(jsonPath("$.detail", containsString("đã thay đổi")));
 
         Product milk = products.findById(id).orElseThrow();
         assertThat(milk.getQuantity()).isEqualTo(7);
         assertThat(milk.getPrice()).isEqualByComparingTo("32000");
+    }
+
+    @Test
+    void putWithoutIfMatchReturns428() throws Exception {
+        assertProblem(send(put("/api/products/{id}", fixture.productId("TP001")), food("TP001", "33000")), 428)
+                .andExpect(jsonPath("$.detail", containsString("If-Match")));
+
+        assertUnchanged();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "TP001 | \"mfgDate\":\"2026-12-01\",\"expDate\":\"2027-01-15\"",
+            "SS001 | \"producer\":\"Minh Long\",\"importDate\":\"2026-11-01\"",
+            "DM001 | \"warrantyMonths\":12,\"powerKw\":0.7"
+    })
+    void puttingBackGetBodyKeepsTypeFields(String code, String typeFields) throws Exception {
+        Long id = fixture.productId(code);
+        String body = body(id);
+        assertThat(body).contains(typeFields);
+
+        send(putCurrent(id), body).andExpect(status().isOk());
+
+        assertThat(body(id)).isEqualTo(body);
     }
 
     @Test
@@ -250,7 +276,7 @@ class ProductApiTest {
         Long id = fixture.productId("TP090");
         assertThat(location).endsWith("/api/products/" + id);
 
-        send(put(location), food("TP090", "5000"))
+        send(putCurrent(id), food("TP090", "5000"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.price").value(5000));
         assertThat(products.findById(id).orElseThrow().getPrice()).isEqualByComparingTo("5000");
@@ -298,7 +324,7 @@ class ProductApiTest {
     void putReplacesTypeFields() throws Exception {
         Long id = fixture.productId("TP001");
 
-        send(put("/api/products/{id}", id), """
+        send(putCurrent(id), """
                 {"code":" tp001 ","name":"Sữa mới","type":"FOOD","quantity":7,"price":33000,
                  "categoryId":%d,"expDate":"2027-02-01"}""".formatted(fixture.categoryId("Đồ sứ")))
                 .andExpect(status().isOk())
@@ -310,6 +336,13 @@ class ProductApiTest {
         assertThat(saved.getMfgDate()).isNull();
         assertThat(saved.getExpDate()).isEqualTo(LocalDate.parse("2027-02-01"));
         assertThat(saved.getSupplier()).isNull();
+    }
+
+    @Test
+    void codeIsNormalizedBeforeLengthCheck() throws Exception {
+        send(post("/api/products"), food(" ".repeat(16) + "tp090", "1000"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("TP090"));
     }
 
     @ParameterizedTest
@@ -325,8 +358,8 @@ class ProductApiTest {
     void changingCodeOrTypeReturns409() throws Exception {
         Long id = fixture.productId("TP001");
 
-        assertProblem(send(put("/api/products/{id}", id), food("TP091", "1000")), 409);
-        assertProblem(send(put("/api/products/{id}", id),
+        assertProblem(send(putCurrent(id), food("TP091", "1000")), 409);
+        assertProblem(send(putCurrent(id),
                 food("TP001", "1000").replace("FOOD", "CROCKERY")), 409);
 
         assertUnchanged();
@@ -350,6 +383,8 @@ class ProductApiTest {
             "\"Mì Hảo Hảo\"        | \"\"",
             "\"Mì Hảo Hảo\"        | \"   \"",
             "\"2027-03-01\"        | \"2026-08-31\"",
+            "\"2027-03-01\"        | \"+10000-01-01\"",
+            "\"2026-09-01\"        | \"0999-12-31\"",
             "\"categoryId\":       | \"categoryId\":-",
             "\"supplierId\":       | \"supplierId\":-",
             "}                     | ''"
@@ -360,7 +395,7 @@ class ProductApiTest {
         assertThat(broken).isNotEqualTo(body);
 
         assertProblem(send(post("/api/products"), broken), 400);
-        assertProblem(send(put("/api/products/{id}", fixture.productId("TP001")),
+        assertProblem(send(putCurrent(fixture.productId("TP001")),
                 broken.replace("TP090", "TP001")), 400);
 
         assertUnchanged();
@@ -405,6 +440,14 @@ class ProductApiTest {
                 .andReturn().getResponse().getHeader("ETag");
         assertThat(etag).isNotBlank();
         return etag;
+    }
+
+    private MockHttpServletRequestBuilder putCurrent(Long id) throws Exception {
+        return put("/api/products/{id}", id).header("If-Match", etag(id));
+    }
+
+    private String body(Long id) throws Exception {
+        return mvc.perform(get("/api/products/{id}", id)).andReturn().getResponse().getContentAsString();
     }
 
     private long deletedId() {

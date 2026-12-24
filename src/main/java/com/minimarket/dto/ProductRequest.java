@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record ProductRequest(
-        @NotBlank @Size(max = 20) String code,
+        @NotBlank String code,
         @NotBlank @Size(max = 100) String name,
         @NotNull ProductType type,
         @NotNull @PositiveOrZero Integer quantity,

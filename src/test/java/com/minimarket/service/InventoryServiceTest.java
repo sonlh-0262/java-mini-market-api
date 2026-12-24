@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.minimarket.autoconfigure.LowStockProperties;
 import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Food;
@@ -40,7 +41,7 @@ class InventoryServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new InventoryService(repo, productService, events::add, 5);
+        service = new InventoryService(repo, productService, events::add, new LowStockProperties(false, 5));
         Category food = categoryRepository.save(new Category("Thực phẩm"));
         repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
     }

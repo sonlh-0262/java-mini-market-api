@@ -22,16 +22,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(ProductController.class)
 @Import(ErrorMessageResolver.class)
 class ProductControllerTest {
 
     private static final ProductResponse NOODLES = new ProductResponse(4L, "TP090", "Mì Hảo Hảo",
-            ProductType.FOOD, 100, new BigDecimal("4500"), new BigDecimal("0.05"), 1L, 0L);
+            ProductType.FOOD, 100, new BigDecimal("4500"), new BigDecimal("0.05"), 1L,
+            null, null, null, null, null, null, null, 0L);
 
     @Autowired
     private MockMvc mvc;
@@ -59,6 +63,28 @@ class ProductControllerTest {
     }
 
     @Test
+    void unexpectedErrorReturns500ProblemWithoutCause() throws Exception {
+        given(productService.findById(4L)).willThrow(new IllegalStateException("secret"));
+
+        expectServerError(mvc.perform(get("/api/products/4")));
+    }
+
+    @Test
+    void nonUniqueWriteFailureReturns500() throws Exception {
+        given(productService.create(any())).willThrow(new DataIntegrityViolationException("secret"));
+
+        expectServerError(mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body(1))));
+    }
+
+    @Test
+    void optimisticLockFailureReturns409() throws Exception {
+        given(productService.create(any())).willThrow(new OptimisticLockingFailureException("stale"));
+
+        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body(1)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void createReturns201WithLocation() throws Exception {
         given(productService.create(any())).willReturn(NOODLES);
 
@@ -83,6 +109,12 @@ class ProductControllerTest {
                 .andExpect(content().string(""));
 
         then(productService).should().delete(4L);
+    }
+
+    private static void expectServerError(ResultActions result) throws Exception {
+        result.andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Hệ thống gặp lỗi, vui lòng thử lại sau"));
     }
 
     private static String body(int quantity) {

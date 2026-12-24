@@ -89,7 +89,7 @@ class SampleDataSeederTest {
     }
 
     @Test
-    void sampleDataLoaderSeedsOnlyWhenDatabaseIsEmpty() {
+    void sampleDataLoaderAddsMissingCodesOnRestart() {
         SampleDataLoader runner = new SampleDataLoader(productRepository, categoryRepository, supplierRepository);
 
         runner.run(null);
@@ -97,6 +97,6 @@ class SampleDataSeederTest {
 
         productRepository.delete(productRepository.findByCode("TP003").orElseThrow());
         runner.run(null);
-        assertEquals(11, productRepository.count());
+        assertEquals(12, productRepository.count());
     }
 }

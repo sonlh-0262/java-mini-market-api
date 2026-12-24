@@ -74,13 +74,11 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> findByCategory(Long categoryId) {
+    public Page<ProductResponse> findByCategory(Long categoryId, Pageable pageable) {
         if (!categoryRepository.existsById(categoryId)) {
             throw new NotFoundException("category.not-found", categoryId.toString());
         }
-        return productRepository.findByCategoryIdOrderByCode(categoryId).stream()
-                .map(ProductResponse::from)
-                .toList();
+        return productRepository.findByCategoryId(categoryId, safePageable(pageable)).map(ProductResponse::from);
     }
 
     @Transactional(readOnly = true)

@@ -46,7 +46,20 @@ class CategoryApiTest {
     void returnsOnlyProductsOfCategory() throws Exception {
         mvc.perform(get("/api/categories/{id}/products", fixture.categoryId("Đồ sứ")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].code", contains("SS001")));
+                .andExpect(jsonPath("$.content[*].code", contains("SS001")));
+    }
+
+    @Test
+    void productsArePagedInCodeOrder() throws Exception {
+        fixture.loadSamples(101);
+        Long id = fixture.categoryId("Thực phẩm");
+
+        mvc.perform(get("/api/categories/{id}/products?page=1&size=2", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].code", contains("TP102", "TP103")))
+                .andExpect(jsonPath("$.page.totalElements").value(102));
+        mvc.perform(get("/api/categories/{id}/products?size=1000", id))
+                .andExpect(jsonPath("$.content.length()").value(100));
     }
 
     @Test
@@ -55,7 +68,7 @@ class CategoryApiTest {
 
         mvc.perform(get("/api/categories/{id}/products", id))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", empty()));
+                .andExpect(jsonPath("$.content", empty()));
     }
 
     @Test

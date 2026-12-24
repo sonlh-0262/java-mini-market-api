@@ -82,8 +82,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByCategoryName(String name);
 
-    List<Product> findByCategoryIdOrderByCode(Long categoryId);
-
     Page<Product> findByCategoryId(Long categoryId, Pageable pageable);
 
     @Query("select p from Product p join p.category c "
