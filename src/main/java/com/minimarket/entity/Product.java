@@ -13,7 +13,9 @@ import jakarta.persistence.InheritanceType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Locale;
 
 @Entity
@@ -41,19 +43,26 @@ public abstract class Product {
     @JoinColumn(name = "category_id")
     private Category category;
 
+    @Version
+    private long version;
+
     protected Product() {
     }
 
     protected Product(String code, String name, int quantity, BigDecimal price, Category category) {
         String normalizedCode = normalizeCode(code);
         requireText(normalizedCode, "product.code.required");
+        this.code = normalizedCode;
+        updateDetails(name, quantity, price, category);
+    }
+
+    void updateDetails(String name, int quantity, BigDecimal price, Category category) {
         requireText(name, "product.name.required");
         requireNonNull(price, "product.price.required");
         requireNonNull(category, "product.category.required");
         if (price.signum() <= 0) {
             throw new BusinessException("product.price.positive");
         }
-        this.code = normalizedCode;
         this.name = name;
         this.price = price;
         this.category = category;
@@ -69,6 +78,12 @@ public abstract class Product {
     private static void requireText(String value, String key) {
         if (value == null || value.isBlank()) {
             throw new BusinessException(key);
+        }
+    }
+
+    static void requireValidYear(LocalDate date) {
+        if (date != null && (date.getYear() < 1000 || date.getYear() > 9999)) {
+            throw new BusinessException("product.date.year-range");
         }
     }
 
@@ -121,5 +136,9 @@ public abstract class Product {
 
     void setCategory(Category category) {
         this.category = category;
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

@@ -30,6 +30,18 @@ public class Food extends Product {
     public Food(String code, String name, int quantity, BigDecimal price, Category category,
                 LocalDate mfgDate, LocalDate expDate, Supplier supplier) {
         super(code, name, quantity, price, category);
+        updateFood(mfgDate, expDate, supplier);
+    }
+
+    public void update(String name, int quantity, BigDecimal price, Category category,
+                       LocalDate mfgDate, LocalDate expDate, Supplier supplier) {
+        updateDetails(name, quantity, price, category);
+        updateFood(mfgDate, expDate, supplier);
+    }
+
+    private void updateFood(LocalDate mfgDate, LocalDate expDate, Supplier supplier) {
+        requireValidYear(mfgDate);
+        requireValidYear(expDate);
         if (mfgDate != null && expDate != null && expDate.isBefore(mfgDate)) {
             throw new BusinessException("food.exp-date.before-mfg-date");
         }

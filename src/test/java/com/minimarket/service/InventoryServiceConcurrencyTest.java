@@ -3,12 +3,11 @@ package com.minimarket.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.TestDataLabConfig;
+import com.minimarket.autoconfigure.LowStockProperties;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Crockery;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.CategoryRepository;
-import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,32 +22,39 @@ import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
 
+@SpringBootTest
+@ActiveProfiles("test")
 class InventoryServiceConcurrencyTest {
 
     private static final int THREADS = 10;
 
-    private AnnotationConfigApplicationContext ctx;
+    @Autowired
     private ProductRepository repo;
+
+    @Autowired
+    private CategoryRepository categories;
+
+    @Autowired
     private List<InventoryService> nodes;
 
     @BeforeEach
     void setUp() {
-        ctx = new AnnotationConfigApplicationContext(TwoNodesConfig.class);
-        repo = ctx.getBean(ProductRepository.class);
-        nodes = List.of(ctx.getBean("firstNode", InventoryService.class),
-                ctx.getBean("secondNode", InventoryService.class));
-        Category crockery = ctx.getBean(CategoryRepository.class).save(new Category("Đồ sứ"));
+        assertEquals(2, nodes.size());
+        Category crockery = categories.save(new Category("Đồ sứ"));
         repo.save(new Crockery("SS001", "Bát sứ Minh Long", 60, new BigDecimal("45000"), crockery,
                 "Minh Long", LocalDate.parse("2026-11-01")));
     }
 
     @AfterEach
     void tearDown() {
-        ctx.close();
+        repo.deleteAllInBatch();
+        categories.deleteAllInBatch();
     }
 
     @Test
@@ -95,22 +101,12 @@ class InventoryServiceConcurrencyTest {
         return succeeded;
     }
 
-    @Import(TestDataLabConfig.class)
-    static class TwoNodesConfig {
-
-        @Bean
-        ProductService productService(ProductRepository repo, FoodRepository foodRepository) {
-            return new ProductService(repo, foodRepository);
-        }
-
-        @Bean
-        InventoryService firstNode(ProductRepository repo, ProductService productService) {
-            return new InventoryService(repo, productService, event -> { }, 5);
-        }
+    @TestConfiguration
+    static class SecondNodeConfig {
 
         @Bean
         InventoryService secondNode(ProductRepository repo, ProductService productService) {
-            return new InventoryService(repo, productService, event -> { }, 5);
+            return new InventoryService(repo, productService, event -> { }, new LowStockProperties(false, 5));
         }
     }
 }

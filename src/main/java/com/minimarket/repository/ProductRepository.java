@@ -43,6 +43,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Slice<Product> findByNameContainingIgnoreCase(String keyword, Pageable pageable);
 
+    Page<Product> findByNameContainingIgnoreCaseOrCodeContainingIgnoreCase(String name, String code, Pageable pageable);
+
+    @Query("""
+            select p from Product p
+            where type(p) = :type
+              and (locate(lower(:keyword), lower(p.name)) > 0 or locate(upper(:keyword), p.code) > 0)""")
+    Page<Product> searchByType(@Param("type") Class<? extends Product> type, @Param("keyword") String keyword,
+                               Pageable pageable);
+
     Window<Product> findFirst5ByOrderByIdAsc(ScrollPosition position);
 
     List<ProductSummary> findByQuantityLessThan(int threshold);
@@ -84,15 +93,29 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             nativeQuery = true)
     Page<Product> findLowStockNative(@Param("threshold") int threshold, Pageable pageable);
 
+    @Modifying
+    @Query("delete from Product p where p.id = :id")
+    int removeById(@Param("id") Long id);
+
+    @Modifying
+    @Query("delete from Product p where p.id = :id and p.version = :version")
+    int removeByIdAndVersion(@Param("id") Long id, @Param("version") long version);
+
     @Modifying(clearAutomatically = true)
-    @Query("update Product p set p.price = p.price * :factor where p.category.id = :categoryId")
+    @Query("""
+            update Product p set p.price = p.price * :factor, p.version = p.version + 1
+            where p.category.id = :categoryId""")
     int increasePrice(@Param("categoryId") Long categoryId, @Param("factor") BigDecimal factor);
 
     @Modifying(clearAutomatically = true)
-    @Query("update Product p set p.quantity = p.quantity - :qty where p.code = :code and p.quantity >= :qty")
+    @Query("""
+            update Product p set p.quantity = p.quantity - :qty, p.version = p.version + 1
+            where p.code = :code and p.quantity >= :qty""")
     int decreaseStock(@Param("code") String code, @Param("qty") int qty);
 
     @Modifying(clearAutomatically = true)
-    @Query("update Product p set p.quantity = p.quantity + :qty where p.code = :code")
+    @Query("""
+            update Product p set p.quantity = p.quantity + :qty, p.version = p.version + 1
+            where p.code = :code""")
     int increaseStock(@Param("code") String code, @Param("qty") int qty);
 }

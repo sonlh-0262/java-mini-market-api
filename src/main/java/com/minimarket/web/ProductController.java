@@ -1,0 +1,93 @@
+package com.minimarket.web;
+
+import com.minimarket.dto.ProductRequest;
+import com.minimarket.dto.ProductResponse;
+import com.minimarket.entity.ProductType;
+import com.minimarket.service.ProductService;
+import jakarta.validation.Valid;
+import java.net.URI;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+@RestController
+@RequestMapping("/api/products")
+public class ProductController {
+
+    private final ProductService productService;
+
+    public ProductController(ProductService productService) {
+        this.productService = productService;
+    }
+
+    @GetMapping
+    public PagedModel<ProductResponse> search(@RequestParam(required = false) ProductType type,
+                                              @RequestParam(name = "q", defaultValue = "") String keyword,
+                                              @PageableDefault(size = 20, sort = "name") Pageable pageable) {
+        return new PagedModel<>(productService.search(type, keyword, pageable));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ProductResponse> get(@PathVariable Long id) {
+        return okWithEtag(productService.findById(id));
+    }
+
+    @PostMapping
+    public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
+        ProductResponse created = productService.create(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(created.id()).toUri();
+        return ResponseEntity.created(location).eTag(etag(created.version())).body(created);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ProductResponse> update(@PathVariable Long id, @Valid @RequestBody ProductRequest request,
+                                                  ServletWebRequest webRequest) {
+        if (webRequest.getHeader(HttpHeaders.IF_MATCH) == null) {
+            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "product.if-match.required");
+        }
+        return okWithEtag(productService.update(id, request, matchedVersion(id, webRequest)));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id, ServletWebRequest webRequest) {
+        if (webRequest.getHeader(HttpHeaders.IF_MATCH) == null) {
+            productService.delete(id);
+        } else {
+            productService.delete(id, matchedVersion(id, webRequest));
+        }
+    }
+
+    private long matchedVersion(Long id, ServletWebRequest webRequest) {
+        long version = productService.findById(id).version();
+        if (webRequest.checkNotModified(etag(version))) {
+            throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "product.version.stale");
+        }
+        return version;
+    }
+
+    private static ResponseEntity<ProductResponse> okWithEtag(ProductResponse product) {
+        return ResponseEntity.ok().eTag(etag(product.version())).body(product);
+    }
+
+    private static String etag(long version) {
+        return "\"" + version + "\"";
+    }
+}

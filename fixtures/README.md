@@ -1,0 +1,25 @@
+# Dữ liệu mẫu
+
+| Fixture | Nội dung | Nơi định nghĩa | Cách nạp |
+|---|---|---|---|
+| `m2-12` | TP001–TP005, SS001–SS004, DM001–DM003; 3 danh mục, 2 nhà cung cấp | `SampleDataSeeder` | Tự nạp mã còn thiếu mỗi lần chạy profile `dev` |
+| `m3-rest` | TP001, SS001, DM001; `TP090`, `DM090` dùng cho `POST`, `PUT` | `M3RestFixture` | Mỗi test tự nạp và tự xóa |
+
+Dữ liệu `dev` nhận diện theo `code`, không theo `id`: `id` do DB sinh và đổi sau khi nạp lại.
+
+## Nạp lại dữ liệu dev
+
+Bổ sung mã đã xóa: khởi động lại ứng dụng. Mã đang có được giữ nguyên, kể cả khi đã sửa.
+
+Đưa về đúng 12 sản phẩm ban đầu: dừng ứng dụng, xóa DB rồi chạy lại. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
+
+```bash
+docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "drop database if exists minimarket; create database minimarket character set utf8mb4 collate utf8mb4_0900_ai_ci"
+DB_PASSWORD=<password> ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Khi sẵn sàng, log có dòng `Mini Market API sẵn sàng, có 12 sản phẩm`. Lệnh dựng MySQL và cách chạy trên PowerShell: [README](../README.md).
+
+## Tạo và xóa TP090, DM090
+
+Import [bộ Postman](../docs/postman/mini-market-api.postman_collection.json) và chạy lần lượt từ trên xuống khi ứng dụng đang chạy ở `dev`. Bộ này tự xóa hai mã sau khi dùng.

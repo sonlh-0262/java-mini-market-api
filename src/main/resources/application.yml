@@ -1,0 +1,27 @@
+server:
+  shutdown: graceful
+spring:
+  application:
+    name: mini-market-api
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  messages:
+    fallback-to-system-locale: false
+  jpa:
+    open-in-view: false
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+  mvc:
+    problemdetails:
+      enabled: true
+minimarket:
+  low-stock:
+    threshold: 5

@@ -1,21 +1,32 @@
 package com.minimarket.service;
 
 import com.minimarket.dto.ProductListItem;
+import com.minimarket.dto.ProductRequest;
+import com.minimarket.dto.ProductResponse;
+import com.minimarket.entity.Category;
 import com.minimarket.entity.Crockery;
 import com.minimarket.entity.Electronics;
 import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
+import com.minimarket.entity.ProductCodes;
 import com.minimarket.entity.ProductType;
+import com.minimarket.entity.Supplier;
 import com.minimarket.exception.BusinessException;
+import com.minimarket.exception.ConflictException;
+import com.minimarket.exception.NotFoundException;
+import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.SupplierRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.ExampleMatcher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,10 +39,18 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final FoodRepository foodRepository;
+    private final CategoryRepository categoryRepository;
+    private final SupplierRepository supplierRepository;
+    private final ApplicationEventPublisher events;
 
-    public ProductService(ProductRepository productRepository, FoodRepository foodRepository) {
+    public ProductService(ProductRepository productRepository, FoodRepository foodRepository,
+                          CategoryRepository categoryRepository, SupplierRepository supplierRepository,
+                          ApplicationEventPublisher events) {
         this.productRepository = productRepository;
         this.foodRepository = foodRepository;
+        this.categoryRepository = categoryRepository;
+        this.supplierRepository = supplierRepository;
+        this.events = events;
     }
 
     public List<Product> findAll() {
@@ -40,7 +59,92 @@ public class ProductService {
 
     public Product getByCode(String code) {
         return productRepository.findByNormalizedCode(code)
-                .orElseThrow(() -> new BusinessException("product.not-found", code));
+                .orElseThrow(() -> new NotFoundException("product.not-found", code));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> search(ProductType type, String keyword, Pageable pageable) {
+        String normalizedKeyword = keyword.strip();
+        Pageable safePageable = safePageable(pageable);
+        Page<Product> products = type == null
+                ? productRepository.findByNameContainingIgnoreCaseOrCodeContainingIgnoreCase(
+                        normalizedKeyword, normalizedKeyword, safePageable)
+                : productRepository.searchByType(entityClass(type), normalizedKeyword, safePageable);
+        return products.map(ProductResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> findByCategory(Long categoryId, Pageable pageable) {
+        if (!categoryRepository.existsById(categoryId)) {
+            throw new NotFoundException("category.not-found", categoryId.toString());
+        }
+        return productRepository.findByCategoryId(categoryId, safePageable(pageable)).map(ProductResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse findById(Long id) {
+        return ProductResponse.from(getById(id));
+    }
+
+    @Transactional
+    public ProductResponse create(ProductRequest request) {
+        String code = ProductCodes.normalize(request.code());
+        if (productRepository.existsByCode(code)) {
+            throw new ConflictException("product.code.duplicate", code);
+        }
+        Category category = category(request.categoryId());
+        Product product = switch (request.type()) {
+            case FOOD -> new Food(code, request.name(), request.quantity(), request.price(), category,
+                    request.mfgDate(), request.expDate(), supplier(request.supplierId()));
+            case CROCKERY -> new Crockery(code, request.name(), request.quantity(), request.price(), category,
+                    request.producer(), request.importDate());
+            case ELECTRONICS -> new Electronics(code, request.name(), request.quantity(), request.price(), category,
+                    request.warrantyMonths(), request.powerKw());
+        };
+        return ProductResponse.from(productRepository.save(product));
+    }
+
+    @Transactional
+    public ProductResponse update(Long id, ProductRequest request, long expectedVersion) {
+        Product product = getById(id);
+        if (product.getVersion() != expectedVersion) {
+            throw new ConflictException("data.conflict");
+        }
+        if (!product.getCode().equals(ProductCodes.normalize(request.code()))) {
+            throw new ConflictException("product.code.immutable", product.getCode());
+        }
+        if (product.getType() != request.type()) {
+            throw new ConflictException("product.type.immutable", product.getCode());
+        }
+        int previousQuantity = product.getQuantity();
+        Category category = category(request.categoryId());
+        switch (request.type()) {
+            case FOOD -> ((Food) product).update(request.name(), request.quantity(), request.price(), category,
+                    request.mfgDate(), request.expDate(), supplier(request.supplierId()));
+            case CROCKERY -> ((Crockery) product).update(request.name(), request.quantity(), request.price(), category,
+                    request.producer(), request.importDate());
+            case ELECTRONICS -> ((Electronics) product).update(request.name(), request.quantity(), request.price(),
+                    category, request.warrantyMonths(), request.powerKw());
+        }
+        Product saved = productRepository.saveAndFlush(product);
+        if (saved.getQuantity() != previousQuantity) {
+            events.publishEvent(new QuantityChangedEvent(saved.getCode(), saved.getQuantity()));
+        }
+        return ProductResponse.from(saved);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        if (productRepository.removeById(id) == 0) {
+            throw new NotFoundException("product.not-found", id.toString());
+        }
+    }
+
+    @Transactional
+    public void delete(Long id, long expectedVersion) {
+        if (productRepository.removeByIdAndVersion(id, expectedVersion) == 0) {
+            throw new ConflictException("data.conflict");
+        }
     }
 
     public Page<Product> listByType(ProductType type, int page, int size, String sortField, Sort.Direction direction) {
@@ -50,7 +154,7 @@ public class ProductService {
     public Page<Food> searchFoods(String name, int page, int size, String sortField, Sort.Direction direction) {
         ExampleMatcher matcher = ExampleMatcher.matching()
                 .withIgnoreNullValues()
-                .withIgnorePaths("quantity")
+                .withIgnorePaths("quantity", "version")
                 .withMatcher("name", m -> m.contains().ignoreCase());
         return foodRepository.findAll(Example.of(Food.probe(name), matcher),
                 pageRequest(page, size, sortField, direction));
@@ -79,12 +183,42 @@ public class ProductService {
         return productRepository.increasePrice(categoryId, factor);
     }
 
-    private static PageRequest pageRequest(int page, int size, String sortField, Sort.Direction direction) {
-        if (sortField == null || !SORT_FIELDS.contains(sortField)) {
-            throw new BusinessException("product.sort.invalid", sortField);
+    private Product getById(Long id) {
+        return productRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("product.not-found", id.toString()));
+    }
+
+    private Category category(Long id) {
+        return categoryRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("category.not-found", id.toString()));
+    }
+
+    private Supplier supplier(Long id) {
+        return id == null ? null : supplierRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("supplier.not-found", id.toString()));
+    }
+
+    private static Pageable safePageable(Pageable pageable) {
+        List<Sort.Order> orders = pageable.getSort().stream()
+                .map(order -> sortOrder(order.getProperty(), order.getDirection()))
+                .toList();
+        if (pageable.getOffset() > Integer.MAX_VALUE) {
+            throw new BusinessException("product.page.invalid");
         }
-        Sort sort = Sort.by(direction, sortField).and(Sort.by("id"));
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(orders).and(Sort.by("id")));
+    }
+
+    private static PageRequest pageRequest(int page, int size, String sortField, Sort.Direction direction) {
+        Sort sort = Sort.by(sortOrder(sortField, direction)).and(Sort.by("id"));
         return PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), sort);
+    }
+
+    private static Sort.Order sortOrder(String field, Sort.Direction direction) {
+        if (field == null || !SORT_FIELDS.contains(field)) {
+            throw new BusinessException("product.sort.invalid", field);
+        }
+        return new Sort.Order(direction, field);
     }
 
     static Class<? extends Product> entityClass(ProductType type) {

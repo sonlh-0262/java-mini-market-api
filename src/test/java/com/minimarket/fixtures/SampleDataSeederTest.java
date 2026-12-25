@@ -3,7 +3,6 @@ package com.minimarket.fixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.config.TestDataLabConfig;
 import com.minimarket.entity.Product;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
@@ -11,15 +10,14 @@ import com.minimarket.repository.SupplierRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = TestDataLabConfig.class)
+@SpringBootTest
+@ActiveProfiles("test")
 class SampleDataSeederTest {
 
     @Autowired
@@ -91,19 +89,14 @@ class SampleDataSeederTest {
     }
 
     @Test
-    void resetQuantitiesRestoresFixtureStock() {
-        seeder.seed();
-        Product milk = productRepository.findByCode("TP001").orElseThrow();
-        milk.setQuantity(0);
-        productRepository.save(milk);
-        Product bowl = productRepository.findByCode("SS001").orElseThrow();
-        bowl.setQuantity(1);
-        productRepository.save(bowl);
+    void sampleDataLoaderAddsMissingCodesOnRestart() {
+        SampleDataLoader runner = new SampleDataLoader(productRepository, categoryRepository, supplierRepository);
 
-        seeder.resetQuantities();
+        runner.run(null);
+        assertEquals(12, productRepository.count());
 
-        assertEquals(12, productRepository.findByCode("TP001").orElseThrow().getQuantity());
-        assertEquals(60, productRepository.findByCode("SS001").orElseThrow().getQuantity());
+        productRepository.delete(productRepository.findByCode("TP003").orElseThrow());
+        runner.run(null);
         assertEquals(12, productRepository.count());
     }
 }

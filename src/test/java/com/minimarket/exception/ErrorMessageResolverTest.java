@@ -2,12 +2,17 @@ package com.minimarket.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.minimarket.config.AppConfig;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
+@SpringBootTest
+@ActiveProfiles("test")
 class ErrorMessageResolverTest {
 
-    private final ErrorMessageResolver resolver = new ErrorMessageResolver(new AppConfig().messageSource());
+    @Autowired
+    private ErrorMessageResolver resolver;
 
     @Test
     void resolvesKeyWithArgumentsWithoutNumberGrouping() {
