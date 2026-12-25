@@ -140,6 +140,13 @@ public class ProductService {
         }
     }
 
+    @Transactional
+    public void delete(Long id, long expectedVersion) {
+        if (productRepository.removeByIdAndVersion(id, expectedVersion) == 0) {
+            throw new ConflictException("data.conflict");
+        }
+    }
+
     public Page<Product> listByType(ProductType type, int page, int size, String sortField, Sort.Direction direction) {
         return productRepository.findByEntityType(entityClass(type), pageRequest(page, size, sortField, direction));
     }

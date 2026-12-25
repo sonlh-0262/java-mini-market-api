@@ -42,6 +42,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -66,6 +67,9 @@ class ProductApiTest {
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @BeforeEach
     void setUp() {
@@ -265,6 +269,43 @@ class ProductApiTest {
                 food("TP001", "34000")), 412);
         send(put("/api/products/{id}", id).header("If-Match", newEtag), food("TP001", "34000"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void createdEtagCanBeUsedForUpdate() throws Exception {
+        String etag = send(post("/api/products"), food("TP090", "4500"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("ETag");
+
+        assertThat(etag).isEqualTo(etag(fixture.productId("TP090")));
+    }
+
+    @Test
+    void deleteWithStaleIfMatchKeepsProduct() throws Exception {
+        Long id = fixture.productId("TP001");
+        String staleEtag = etag(id);
+        inventoryService.exportStock("TP001", 5);
+
+        assertProblem(mvc.perform(delete("/api/products/{id}", id).header("If-Match", staleEtag)), 412);
+        assertThat(products.existsById(id)).isTrue();
+
+        mvc.perform(delete("/api/products/{id}", id).header("If-Match", etag(id))).andExpect(status().isNoContent());
+        assertThat(products.existsById(id)).isFalse();
+    }
+
+    @Test
+    void deletingReferencedProductReturns409() throws Exception {
+        Long id = fixture.productId("TP001");
+        jdbc.execute("create table product_refs (product_id bigint, foreign key (product_id) references products (id))");
+        try {
+            jdbc.update("insert into product_refs values (?)", id);
+
+            assertProblem(mvc.perform(delete("/api/products/{id}", id)), 409)
+                    .andExpect(jsonPath("$.detail", containsString("đang được dùng")));
+            assertUnchanged();
+        } finally {
+            jdbc.execute("drop table product_refs");
+        }
     }
 
     @Test

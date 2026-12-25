@@ -53,7 +53,7 @@ public class ProductController {
         ProductResponse created = productService.create(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(created.id()).toUri();
-        return ResponseEntity.created(location).body(created);
+        return ResponseEntity.created(location).eTag(etag(created.version())).body(created);
     }
 
     @PutMapping("/{id}")
@@ -62,17 +62,25 @@ public class ProductController {
         if (webRequest.getHeader(HttpHeaders.IF_MATCH) == null) {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "product.if-match.required");
         }
-        long version = productService.findById(id).version();
-        if (webRequest.checkNotModified(etag(version))) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "product.version.stale");
-        }
-        return okWithEtag(productService.update(id, request, version));
+        return okWithEtag(productService.update(id, request, matchedVersion(id, webRequest)));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        productService.delete(id);
+    public void delete(@PathVariable Long id, ServletWebRequest webRequest) {
+        if (webRequest.getHeader(HttpHeaders.IF_MATCH) == null) {
+            productService.delete(id);
+        } else {
+            productService.delete(id, matchedVersion(id, webRequest));
+        }
+    }
+
+    private long matchedVersion(Long id, ServletWebRequest webRequest) {
+        long version = productService.findById(id).version();
+        if (webRequest.checkNotModified(etag(version))) {
+            throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "product.version.stale");
+        }
+        return version;
     }
 
     private static ResponseEntity<ProductResponse> okWithEtag(ProductResponse product) {

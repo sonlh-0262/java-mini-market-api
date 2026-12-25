@@ -6,7 +6,6 @@ import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.exception.NotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.hibernate.exception.ConstraintViolationException;
-import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -15,9 +14,10 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice
+@RestControllerAdvice(annotations = RestController.class)
 public class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
@@ -45,20 +45,30 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({DataIntegrityViolationException.class, OptimisticLockingFailureException.class})
     public ProblemDetail handleWriteFailure(DataAccessException ex, HttpServletRequest request) {
+        String conflictKey = conflictKey(ex);
+        if (conflictKey == null) {
+            return handleUnexpected(ex, request);
+        }
         log.warn("{} {} {}", request.getMethod(), request.getRequestURI(),
                 ex.getMostSpecificCause().getClass().getName());
-        boolean conflict = ex instanceof OptimisticLockingFailureException
-                || ex.getCause() instanceof ConstraintViolationException cause
-                && cause.getKind() == ConstraintKind.UNIQUE;
-        return conflict
-                ? problem(HttpStatus.CONFLICT, new BusinessException("data.conflict"))
-                : problem(HttpStatus.INTERNAL_SERVER_ERROR, new BusinessException("server.error"));
+        return problem(HttpStatus.CONFLICT, new BusinessException(conflictKey));
     }
 
     @ExceptionHandler
     public ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("{} {}", request.getMethod(), request.getRequestURI(), ex);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, new BusinessException("server.error"));
+    }
+
+    private static String conflictKey(DataAccessException ex) {
+        if (ex.getCause() instanceof ConstraintViolationException cause) {
+            return switch (cause.getKind()) {
+                case UNIQUE -> "data.conflict";
+                case FOREIGN_KEY -> "data.referenced";
+                default -> null;
+            };
+        }
+        return ex instanceof OptimisticLockingFailureException ? "data.conflict" : null;
     }
 
     private ProblemDetail problem(HttpStatus status, BusinessException ex) {

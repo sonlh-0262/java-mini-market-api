@@ -97,6 +97,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("delete from Product p where p.id = :id")
     int removeById(@Param("id") Long id);
 
+    @Modifying
+    @Query("delete from Product p where p.id = :id and p.version = :version")
+    int removeByIdAndVersion(@Param("id") Long id, @Param("version") long version);
+
     @Modifying(clearAutomatically = true)
     @Query("""
             update Product p set p.price = p.price * :factor, p.version = p.version + 1
