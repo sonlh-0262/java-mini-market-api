@@ -178,6 +178,22 @@ class ProductApiTest {
     }
 
     @Test
+    void filteredPagesHaveNoMissingOrDuplicateProducts() throws Exception {
+        fixture.loadSamples(5);
+        String[][] pages = {{"TP101", "TP102"}, {"TP103", "TP104"}, {"TP105"}};
+
+        for (int page = 0; page < pages.length; page++) {
+            mvc.perform(get("/api/products?type=FOOD&q=MẪU&size=2&sort=quantity,desc").param("page", "" + page))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[*].code", contains(pages[page])))
+                    .andExpect(jsonPath("$.page.number").value(page))
+                    .andExpect(jsonPath("$.page.size").value(2))
+                    .andExpect(jsonPath("$.page.totalElements").value(5))
+                    .andExpect(jsonPath("$.page.totalPages").value(3));
+        }
+    }
+
+    @Test
     void pageSizeIsCappedAt100() throws Exception {
         mvc.perform(get("/api/products?size=100000"))
                 .andExpect(status().isOk())
@@ -185,7 +201,8 @@ class ProductApiTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"sort=abc,asc", "sort=category.name", "sort=price,desc&sort=abc", "page=2147483647"})
+    @ValueSource(strings = {"sort=abc,asc", "sort=category.name", "sort=price,desc&sort=abc", "page=2147483647",
+            "page=-1", "page=abc", "size=0", "size=-1", "size=abc"})
     void invalidSortOrPageReturns400(String query) throws Exception {
         assertProblem(mvc.perform(get("/api/products?" + query)), 400);
     }

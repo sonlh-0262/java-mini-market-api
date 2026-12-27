@@ -1,5 +1,6 @@
 package com.minimarket.service;
 
+import com.minimarket.dto.ProductFilter;
 import com.minimarket.dto.ProductListItem;
 import com.minimarket.dto.ProductRequest;
 import com.minimarket.dto.ProductResponse;
@@ -66,13 +67,13 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ProductResponse> search(ProductType type, String keyword, Pageable pageable) {
-        String normalizedKeyword = keyword.strip();
+    public Page<ProductResponse> search(ProductFilter filter, Pageable pageable) {
+        String keyword = filter.keyword() == null ? "" : filter.keyword().strip();
         Pageable safePageable = safePageable(pageable);
-        Page<Product> products = type == null
+        Page<Product> products = filter.type() == null
                 ? productRepository.findByNameContainingIgnoreCaseOrCodeContainingIgnoreCase(
-                        normalizedKeyword, normalizedKeyword, safePageable)
-                : productRepository.searchByType(entityClass(type), normalizedKeyword, safePageable);
+                        keyword, keyword, safePageable)
+                : productRepository.searchByType(entityClass(filter.type()), keyword, safePageable);
         return products.map(ProductResponse::from);
     }
 
@@ -205,11 +206,12 @@ public class ProductService {
         List<Sort.Order> orders = pageable.getSort().stream()
                 .map(order -> sortOrder(order.getProperty(), order.getDirection()))
                 .toList();
-        if (pageable.getOffset() > Integer.MAX_VALUE) {
+        PageRequest safePageable = PageRequest.of(pageable.getPageNumber(),
+                Math.min(pageable.getPageSize(), MAX_PAGE_SIZE), Sort.by(orders).and(Sort.by("id")));
+        if (safePageable.getOffset() > Integer.MAX_VALUE) {
             throw new BusinessException("product.page.invalid");
         }
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by(orders).and(Sort.by("id")));
+        return safePageable;
     }
 
     private static PageRequest pageRequest(int page, int size, String sortField, Sort.Direction direction) {

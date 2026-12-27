@@ -78,7 +78,7 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `DELETE /api/products/{id}` | 204 | 404, 409 đang được tham chiếu, 412 `If-Match` đã cũ |
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
 
-- `page` từ 0; `size` mặc định 20, tối đa 100; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
+- `page` từ 0; `size` mặc định 20, từ 1, lớn hơn 100 thì lấy 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - Lỗi trả `application/problem+json`.
 
@@ -148,3 +148,4 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
 |---|---|---|---|---|
 | Bài 1: tiêm hai `StockAlertNotifier` vào `InventoryService` | Gọi notifier trong `@TransactionalEventListener`, không gọi trong `exportStock` | Chấp nhận | Rollback thì không gửi cảnh báo | `LowStockAlertTest`; bỏ `@Primary` thì ứng dụng dừng với `required a single bean, but 2 were found` |
+| Bài 2: thống nhất `GET /api/products` | `@ModelAttribute ProductFilter` cho `type`, `q`; `page`, `size` là `@RequestParam` có ràng buộc; giới hạn 100 chỉ còn ở service | Chấp nhận | `Pageable` tự đổi `page=-1` thành trang 0 nên client không biết mình gửi sai | `ProductApiTest`: `page=-1`, `size=0`, `page=abc` trả 200 trên code cũ, 400 sau khi sửa |
