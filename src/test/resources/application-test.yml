@@ -11,3 +11,6 @@ spring:
 logging:
   level:
     root: warn
+minimarket:
+  stock:
+    scan-cron: "-"

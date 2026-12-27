@@ -9,7 +9,6 @@ import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.ProductRepository;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,21 +21,18 @@ public class InventoryService {
     private final ProductService productService;
     private final ApplicationEventPublisher events;
     private final LowStockProperties lowStockProperties;
-    private final StockAlertNotifier defaultNotifier;
-    private final StockAlertNotifier emailNotifier;
+    private final StockAlertNotifier notifier;
 
     public InventoryService(ProductRepository productRepository,
                             ProductService productService,
                             ApplicationEventPublisher events,
                             LowStockProperties lowStockProperties,
-                            StockAlertNotifier defaultNotifier,
-                            @Qualifier("emailNotifier") StockAlertNotifier emailNotifier) {
+                            StockAlertNotifier notifier) {
         this.productRepository = productRepository;
         this.productService = productService;
         this.events = events;
         this.lowStockProperties = lowStockProperties;
-        this.defaultNotifier = defaultNotifier;
-        this.emailNotifier = emailNotifier;
+        this.notifier = notifier;
     }
 
     @Audited(action = "IMPORT")
@@ -71,9 +67,12 @@ public class InventoryService {
     }
 
     @TransactionalEventListener
-    public void sendLowStockAlerts(LowStockEvent event) {
-        defaultNotifier.lowStock(event.product());
-        emailNotifier.lowStock(event.product());
+    public void sendLowStockAlert(LowStockEvent event) {
+        notifier.notifyLowStock(event.product());
+    }
+
+    public List<Product> findLowStockProducts() {
+        return productRepository.findByQuantityLessThanOrderByQuantityAsc(lowStockProperties.threshold());
     }
 
     public List<String> stockReport() {

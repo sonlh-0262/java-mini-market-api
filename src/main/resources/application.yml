@@ -19,5 +19,7 @@ spring:
     problemdetails:
       enabled: true
 minimarket:
+  notification:
+    email-enabled: false
   low-stock:
     threshold: 5

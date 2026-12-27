@@ -42,7 +42,7 @@ class QuantityChangeAlertTest {
     private InventoryService inventoryService;
 
     @MockitoSpyBean
-    private EmailStockAlertNotifier exportNotifier;
+    private StockAlertNotifier exportNotifier;
 
     @MockitoSpyBean
     private LowStockNotifier notifier;
@@ -90,7 +90,7 @@ class QuantityChangeAlertTest {
     void configuredThresholdAlsoAppliesToExport() {
         inventoryService.exportStock("TP001", 3);
 
-        verify(exportNotifier).lowStock(any());
+        verify(exportNotifier).notifyLowStock(any());
     }
 
     private void updateQuantity(int quantity) {

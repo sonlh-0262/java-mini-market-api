@@ -14,6 +14,6 @@ public class StockAlertBroadcaster {
     }
 
     public void broadcast(Product product) {
-        notifiers.forEach(notifier -> notifier.lowStock(product));
+        notifiers.forEach(notifier -> notifier.notifyLowStock(product));
     }
 }

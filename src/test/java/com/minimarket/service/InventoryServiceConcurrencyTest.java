@@ -107,7 +107,7 @@ class InventoryServiceConcurrencyTest {
         @Bean
         InventoryService secondNode(ProductRepository repo, ProductService productService) {
             return new InventoryService(repo, productService, event -> { }, new LowStockProperties(false, 5),
-                    product -> { }, product -> { });
+                    product -> { });
         }
     }
 }

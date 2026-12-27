@@ -13,6 +13,7 @@ M3 (Bài 5): chuyển sang Spring Boot 4.1.1, REST API `/api/products` và `/api
 M3 (Bài 6): thêm Actuator, đối chiếu cấu trúc Boot, starter và auto-configuration.
 M3 (Bài 6 mở rộng): `LowStockAutoConfiguration`, tắt êm, DevTools.
 M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` cho bộ lọc, ràng buộc `page`/`size`.
+M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
 
 ## Cách chạy
 
@@ -51,6 +52,8 @@ Cần Docker và JDK 21. Thay `<password>`, `<root-password>` bằng mật khẩ
 Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đặt thêm `DB_URL` (mặc định `jdbc:mysql://localhost:3306/minimarket`) và `DB_USERNAME` (mặc định `minimarket_app`).
 
 Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` và `/actuator/info`.
+
+Cảnh báo tồn thấp mặc định ghi log; đặt `minimarket.notification.email-enabled=true` để dùng kênh email (hiện chỉ ghi log `[EMAIL]`). Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket.stock.scan-cron`. Chạy nhiều node thì mỗi node tự quét nên cảnh báo bị lặp.
 
 Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 3. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
 
@@ -151,3 +154,4 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 2: thống nhất `GET /api/products` | `@ModelAttribute ProductFilter` cho `type`, `q`; `page`, `size` là `@RequestParam` có ràng buộc; giới hạn 100 chỉ còn ở service | Chấp nhận | `Pageable` tự đổi `page=-1` thành trang 0 nên client không biết mình gửi sai | `ProductApiTest`: `page=-1`, `size=0`, `page=abc` trả 200 trên code cũ, 400 sau khi sửa |
 | Bài 3: bổ sung ca biên validation | Áp cùng ràng buộc `page`, `size` cho `GET /api/categories/{id}/products`; thêm ca `name` dài 101 ký tự và kiểm service không bị gọi khi request sai | Chấp nhận | Hai endpoint danh sách phải cùng một quy tắc | `CategoryApiTest`, `ProductControllerTest.invalidRequestDoesNotReachService`, `ProductApiTest.nameLongerThan100Returns400` |
 | Bài 4: slice test cho repository | Chuyển `ProductRepositoryTest` sang `@DataJpaTest`, giữ DB của profile `test` bằng `Replace.NONE` | Chấp nhận | Mặc định `@DataJpaTest` tự thay DB nên sẽ bỏ qua `TEST_DB_URL` | Log `ProductControllerTest` không có `HikariPool`; xóa `@Valid` thì ca giá âm thất bại |
+| Bài 5: chọn notifier theo cấu hình, quét tồn kho | `NotificationConfig` với `@ConditionalOnProperty` thay `@Primary`/`@Qualifier` của Bài 1; `@Async` cho kênh email; tắt lịch quét trong profile `test` | Chấp nhận | Mỗi lần chạy chỉ có một notifier; lịch 7h00 không chen vào lúc chạy test | `NotificationConfigTest`, `LowStockAlertTest`; chạy với cron 10 giây thấy quét ở `scheduling-1`, email ở `task-1` |

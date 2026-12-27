@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Crockery;
+import com.minimarket.entity.Electronics;
 import com.minimarket.entity.Food;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.CategoryRepository;
@@ -39,10 +40,10 @@ class LowStockAlertTest {
     private InventoryService service;
 
     @MockitoBean
-    private LogStockAlertNotifier defaultNotifier;
+    private StockAlertNotifier notifier;
 
-    @MockitoBean
-    private EmailStockAlertNotifier emailNotifier;
+    @Autowired
+    private LowStockScanner scanner;
 
     @BeforeEach
     void setUp() {
@@ -63,9 +64,20 @@ class LowStockAlertTest {
     void lowStockAlertIsSentAfterExportCommits() {
         service.exportStock("TP001", 8);
 
-        verify(defaultNotifier).lowStock(argThat(p -> p.getCode().equals("TP001") && p.getQuantity() == 4));
-        verify(emailNotifier).lowStock(argThat(p -> p.getCode().equals("TP001") && p.getQuantity() == 4));
-        verifyNoMoreInteractions(defaultNotifier, emailNotifier);
+        verify(notifier).notifyLowStock(argThat(p -> p.getCode().equals("TP001") && p.getQuantity() == 4));
+        verifyNoMoreInteractions(notifier);
+    }
+
+    @Test
+    void scanAlertsOnlyProductsBelowThreshold() {
+        Category electronics = categories.save(new Category("Điện máy"));
+        repo.save(new Electronics("DM001", "Nồi cơm điện", 5, new BigDecimal("1290000"), electronics, null, null));
+        repo.save(new Electronics("DM002", "Quạt điện", 4, new BigDecimal("450000"), electronics, null, null));
+
+        scanner.scan();
+
+        verify(notifier).notifyLowStock(argThat(p -> p.getCode().equals("DM002")));
+        verifyNoMoreInteractions(notifier);
     }
 
     @Test
@@ -77,7 +89,7 @@ class LowStockAlertTest {
         var ex = assertThrows(BusinessException.class, () -> service.exportBatch(items));
 
         assertEquals("inventory.stock.insufficient", ex.getKey());
-        verifyNoInteractions(defaultNotifier, emailNotifier);
+        verifyNoInteractions(notifier);
         assertEquals(12, repo.findByCode("TP001").orElseThrow().getQuantity());
     }
 }
