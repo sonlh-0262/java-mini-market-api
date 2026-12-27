@@ -132,7 +132,8 @@ class ProductControllerTest {
             "\"FOOD\"       | \"TOY\"",
             "\"FOOD\"       | null",
             "100            | -1",
-            "4500           | 0"
+            "4500           | 0",
+            "4500           | -1"
     })
     void invalidRequestDoesNotReachService(String valid, String invalid) throws Exception {
         String body = body(100).replace(valid, invalid);

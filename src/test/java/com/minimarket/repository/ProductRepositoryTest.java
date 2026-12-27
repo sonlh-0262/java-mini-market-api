@@ -19,16 +19,17 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = Replace.NONE)
 @ActiveProfiles("test")
-@Transactional
 class ProductRepositoryTest {
 
     @Autowired
@@ -106,7 +107,7 @@ class ProductRepositoryTest {
     @Test
     void findByNameContainingIgnoreCase() {
         assertEquals(Set.of("TP001", "TP005"),
-                Set.copyOf(codes(productRepository.findByNameContainingIgnoreCase("sữa"))));
+                Set.copyOf(codes(productRepository.findByNameContainingIgnoreCase("SỮA"))));
     }
 
     @Test
