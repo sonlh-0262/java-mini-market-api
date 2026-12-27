@@ -39,7 +39,10 @@ class LowStockAlertTest {
     private InventoryService service;
 
     @MockitoBean
-    private EmailStockAlertNotifier notifier;
+    private LogStockAlertNotifier defaultNotifier;
+
+    @MockitoBean
+    private EmailStockAlertNotifier emailNotifier;
 
     @BeforeEach
     void setUp() {
@@ -60,8 +63,9 @@ class LowStockAlertTest {
     void lowStockAlertIsSentAfterExportCommits() {
         service.exportStock("TP001", 8);
 
-        verify(notifier).lowStock(argThat(p -> p.getCode().equals("TP001") && p.getQuantity() == 4));
-        verifyNoMoreInteractions(notifier);
+        verify(defaultNotifier).lowStock(argThat(p -> p.getCode().equals("TP001") && p.getQuantity() == 4));
+        verify(emailNotifier).lowStock(argThat(p -> p.getCode().equals("TP001") && p.getQuantity() == 4));
+        verifyNoMoreInteractions(defaultNotifier, emailNotifier);
     }
 
     @Test
@@ -73,7 +77,7 @@ class LowStockAlertTest {
         var ex = assertThrows(BusinessException.class, () -> service.exportBatch(items));
 
         assertEquals("inventory.stock.insufficient", ex.getKey());
-        verifyNoInteractions(notifier);
+        verifyNoInteractions(defaultNotifier, emailNotifier);
         assertEquals(12, repo.findByCode("TP001").orElseThrow().getQuantity());
     }
 }

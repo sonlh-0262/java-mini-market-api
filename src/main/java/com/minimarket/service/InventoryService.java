@@ -9,9 +9,11 @@ import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.ProductRepository;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 @Service
 public class InventoryService {
@@ -20,15 +22,21 @@ public class InventoryService {
     private final ProductService productService;
     private final ApplicationEventPublisher events;
     private final LowStockProperties lowStockProperties;
+    private final StockAlertNotifier defaultNotifier;
+    private final StockAlertNotifier emailNotifier;
 
     public InventoryService(ProductRepository productRepository,
                             ProductService productService,
                             ApplicationEventPublisher events,
-                            LowStockProperties lowStockProperties) {
+                            LowStockProperties lowStockProperties,
+                            StockAlertNotifier defaultNotifier,
+                            @Qualifier("emailNotifier") StockAlertNotifier emailNotifier) {
         this.productRepository = productRepository;
         this.productService = productService;
         this.events = events;
         this.lowStockProperties = lowStockProperties;
+        this.defaultNotifier = defaultNotifier;
+        this.emailNotifier = emailNotifier;
     }
 
     @Audited(action = "IMPORT")
@@ -60,6 +68,12 @@ public class InventoryService {
             events.publishEvent(new LowStockEvent(product));
         }
         return new StockChange(product.getCode(), product.getQuantity() + qty, product.getQuantity());
+    }
+
+    @TransactionalEventListener
+    public void sendLowStockAlerts(LowStockEvent event) {
+        defaultNotifier.lowStock(event.product());
+        emailNotifier.lowStock(event.product());
     }
 
     public List<String> stockReport() {

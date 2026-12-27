@@ -12,6 +12,7 @@ M2 (Bài 4): chuyển sang MySQL 8, mapping kế thừa và quan hệ, `@Query`/
 M3 (Bài 5): chuyển sang Spring Boot 4.1.1, REST API `/api/products` và `/api/categories/{id}/products`, phân trang, ETag.
 M3 (Bài 6): thêm Actuator, đối chiếu cấu trúc Boot, starter và auto-configuration.
 M3 (Bài 6 mở rộng): `LowStockAutoConfiguration`, tắt êm, DevTools.
+M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` cho bộ lọc, ràng buộc `page`/`size`.
 
 ## Cách chạy
 
@@ -141,3 +142,9 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Cảnh báo tồn thấp khi sửa sản phẩm | `ProductService.update` phát event, gọi `LowStockNotifier.check` sau commit thay vì gọi trực tiếp | Chấp nhận | Không cảnh báo khi update bị rollback | `QuantityChangeAlertTest`; fail khi đổi sang `@EventListener` |
 | Nạp dữ liệu mẫu | Đổi `DevDataRunner` thành `SampleDataLoader`, không thêm loader thứ hai | Chấp nhận | Chỉ một cơ chế seed | `SampleDataSeederTest` |
 | Kiểm chứng tắt êm | `SlowController` chỉ có trên bản sao | Chấp nhận | Không thêm endpoint ngoài đặc tả | Ctrl+C khi request đang chạy, timeout 20s và 3s |
+
+### Milestone M3 — Bài 7 (Annotations)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: tiêm hai `StockAlertNotifier` vào `InventoryService` | Gọi notifier trong `@TransactionalEventListener`, không gọi trong `exportStock` | Chấp nhận | Rollback thì không gửi cảnh báo | `LowStockAlertTest`; bỏ `@Primary` thì ứng dụng dừng với `required a single bean, but 2 were found` |

@@ -19,6 +19,7 @@ import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.SupplierRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,15 +43,17 @@ public class ProductService {
     private final CategoryRepository categoryRepository;
     private final SupplierRepository supplierRepository;
     private final ApplicationEventPublisher events;
+    private final Clock clock;
 
     public ProductService(ProductRepository productRepository, FoodRepository foodRepository,
                           CategoryRepository categoryRepository, SupplierRepository supplierRepository,
-                          ApplicationEventPublisher events) {
+                          ApplicationEventPublisher events, Clock clock) {
         this.productRepository = productRepository;
         this.foodRepository = foodRepository;
         this.categoryRepository = categoryRepository;
         this.supplierRepository = supplierRepository;
         this.events = events;
+        this.clock = clock;
     }
 
     public List<Product> findAll() {
