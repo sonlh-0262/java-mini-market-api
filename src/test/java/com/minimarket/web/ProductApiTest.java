@@ -460,6 +460,17 @@ class ProductApiTest {
     }
 
     @Test
+    void nameLongerThan100Returns400() throws Exception {
+        String body = food("TP090", "4500").replace("Mì Hảo Hảo", "a".repeat(101));
+
+        assertProblem(send(post("/api/products"), body), 400);
+        assertProblem(send(putCurrent(fixture.productId("TP001")), body.replace("TP090", "TP001")), 400);
+        assertUnchanged();
+
+        send(post("/api/products"), body.replace("a".repeat(101), "a".repeat(100))).andExpect(status().isCreated());
+    }
+
+    @Test
     void wrongContentTypeReturns415() throws Exception {
         assertProblem(mvc.perform(post("/api/products").contentType(MediaType.TEXT_PLAIN)
                 .content(food("TP090", "4500"))), 415);

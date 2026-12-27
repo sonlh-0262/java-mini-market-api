@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.then;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -25,6 +26,8 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -122,9 +125,23 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.code").value("TP090"));
     }
 
-    @Test
-    void negativeQuantityReturns400() throws Exception {
-        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body(-1)))
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "\"TP090\"      | \" \"",
+            "\"Mì Hảo Hảo\" | \"\"",
+            "\"FOOD\"       | \"TOY\"",
+            "\"FOOD\"       | null",
+            "100            | -1",
+            "4500           | 0"
+    })
+    void invalidRequestDoesNotReachService(String valid, String invalid) throws Exception {
+        String body = body(100).replace(valid, invalid);
+        assertThat(body).isNotEqualTo(body(100));
+
+        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/products/4").header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
 
         then(productService).shouldHaveNoInteractions();

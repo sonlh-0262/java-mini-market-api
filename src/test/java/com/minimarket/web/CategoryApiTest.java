@@ -12,6 +12,8 @@ import com.minimarket.repository.CategoryRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -60,6 +62,14 @@ class CategoryApiTest {
                 .andExpect(jsonPath("$.page.totalElements").value(102));
         mvc.perform(get("/api/categories/{id}/products?size=1000", id))
                 .andExpect(jsonPath("$.content.length()").value(100));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"page=-1", "page=abc", "size=0", "size=abc", "sort=abc,asc"})
+    void invalidSortOrPageReturns400(String query) throws Exception {
+        mvc.perform(get("/api/categories/{id}/products?" + query, fixture.categoryId("Đồ sứ")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
