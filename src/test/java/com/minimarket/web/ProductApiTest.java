@@ -628,6 +628,15 @@ class ProductApiTest {
         assertThat(products.count()).isEqualTo(4);
     }
 
+    @Test
+    void unsupportedAcceptIsRejectedBeforeWriting() throws Exception {
+        assertProblem(send(post("/api/products").accept(MediaType.APPLICATION_XML), food("TP090", "5000")), 406);
+        assertProblem(send(putCurrent(fixture.productId("TP001")).accept(MediaType.APPLICATION_XML),
+                food("TP001", "5000")), 406);
+
+        assertUnchanged();
+    }
+
     private String etag(Long id) throws Exception {
         String etag = mvc.perform(get("/api/products/{id}", id))
                 .andExpect(status().isOk())

@@ -133,6 +133,14 @@ class StockMovementApiTest {
         assertThat(auditLog.findAll().getLast().code()).isEqualTo("id=" + oldId);
     }
 
+    @Test
+    void unsupportedAcceptIsRejectedBeforeStockChanges() throws Exception {
+        assertProblem(mvc.perform(movement("OUT", fixture.productId("DM001"), 1)
+                .accept(MediaType.APPLICATION_XML)), 406);
+
+        assertThat(product("DM001").getQuantity()).isEqualTo(2);
+    }
+
     private ResultActions move(String type, Long productId, int quantity) throws Exception {
         return mvc.perform(movement(type, productId, quantity));
     }
