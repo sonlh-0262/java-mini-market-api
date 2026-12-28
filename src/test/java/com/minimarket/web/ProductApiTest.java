@@ -177,11 +177,15 @@ class ProductApiTest {
             "page=-1, page phải >= 0",
             "size=0, size phải > 0",
             "size=101, size phải <= 100",
+            "page=2147483647, Số trang quá lớn",
             "sort=abc, Không hỗ trợ sắp xếp theo abc"
     })
     void invalidParameterIsNamedInDetail(String query, String detail) throws Exception {
         assertProblem(mvc.perform(get("/api/products?" + query)), 400)
-                .andExpect(jsonPath("$.detail").value(detail));
+                .andExpect(jsonPath("$.detail").value(detail))
+                .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/validation"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors." + query.split("=")[0]).value(detail));
     }
 
     @Test
@@ -287,6 +291,21 @@ class ProductApiTest {
             "page=-1", "page=abc", "size=0", "size=-1", "size=abc"})
     void invalidSortOrPageReturns400(String query) throws Exception {
         assertProblem(mvc.perform(get("/api/products?" + query)), 400);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "\"categoryId\":       | \"categoryId\":-  | categoryId",
+            "\"supplierId\":       | \"supplierId\":-  | supplierId",
+            "2026-09-01            | 0999-09-01        | mfgDate",
+            "2027-03-01            | +10000-03-01      | expDate",
+            "2027-03-01            | 2026-08-31        | expDate"
+    })
+    void invalidBodyValueNamesField(String valid, String invalid, String field) throws Exception {
+        assertProblem(send(post("/api/products"), food("TP090", "5000").replace(valid, invalid)), 400)
+                .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/validation"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors." + field).isNotEmpty());
     }
 
     @Test

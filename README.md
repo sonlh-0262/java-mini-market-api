@@ -207,7 +207,7 @@ Mỗi request đăng nhập bằng một trong hai cách, sai quyền trả 403:
 - **HTTP Basic:** `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm hai header `WWW-Authenticate`: `Basic` và `Bearer`.
 - **JWT:** gửi `{"username":"staff","password":"Staff@123"}` tới `POST /api/auth/login`, rồi gửi `Authorization: Bearer <accessToken>`. Token sai hoặc hết hạn trả 401 kèm `WWW-Authenticate: Bearer error="invalid_token"`. Không gửi token cũ khi gọi `/api/auth/login`: token hỏng bị từ chối trước khi kiểm mật khẩu.
 
-Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản chỉ có tác dụng khi token hết hạn. Đổi `JWT_SECRET` làm mọi token đang dùng mất hiệu lực.
+Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản chỉ có tác dụng khi token hết hạn. Đổi `JWT_SECRET` làm mọi token đang dùng mất hiệu lực. Chưa giới hạn số lần đăng nhập sai, nên cần chặn ở proxy trước khi mở `prod` ra ngoài.
 
 | Request | Không đăng nhập | STAFF | ADMIN |
 |---|---|---|---|
@@ -362,3 +362,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 5: `ProblemDetailSecurityHandler` | Để `BearerTokenAuthenticationEntryPoint` ghi header rồi mới ghi body | Chấp nhận có chỉnh | Mẫu của slide luôn ghi `WWW-Authenticate: Bearer` nên mất `error="invalid_token"` | `JwtApiTest.changedPayloadOrSignatureIsRejected`, `ProductSecurityTest` |
 | Bài 5: `RoleHierarchy` | Không khai `MethodSecurityExpressionHandler` như slide | Chấp nhận có chỉnh | Spring Security 7 tự dùng bean `RoleHierarchy` cho method security | `ProductSecurityTest.adminFollowsMatrix`; bỏ bean `RoleHierarchy` thì đỏ |
 | Bài 5: `/admin/**` | Thêm chain riêng dùng form login và CSRF, chưa có trang | Chấp nhận | Đề yêu cầu kiểm API không bị chuyển hướng và `/admin/**` giữ CSRF; trang thuộc Bài 12 | `AdminFormLoginTest`; đảo thứ tự hai chain thì đỏ |
+| Tự review Bài 5: DB lỗi lúc đăng nhập bằng form | Ném tiếp `AuthenticationServiceException`, trả 500 thay vì "Invalid credentials" | Chấp nhận | Cùng lỗi đã sửa cho HTTP Basic và JWT | `LoginOutageTest`, `AdminFormLoginTest.wrongPasswordShowsErrorOnForm` |
+| Review PR #5: lỗi 400 thiếu `errors` | `InvalidFieldException` mang tên trường cho `sort`, `page` quá lớn, ngày, `categoryId`, `supplierId` | Chấp nhận | Client dựa vào `errors` để báo đúng ô nhập sai | `ProductApiTest`: `invalidParameterIsNamedInDetail`, `invalidBodyValueNamesField` |

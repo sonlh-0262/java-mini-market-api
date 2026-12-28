@@ -3,6 +3,7 @@ package com.minimarket.web;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -50,6 +51,12 @@ class LoginOutageTest {
         assertThatThrownBy(() -> mvc.perform(get("/api/me").with(httpBasic("admin", "Admin@123"))))
                 .isInstanceOf(AuthenticationServiceException.class)
                 .hasRootCauseInstanceOf(DataAccessResourceFailureException.class);
+    }
+
+    @Test
+    void databaseOutageDuringFormLoginIsNotReportedAsWrongPassword() {
+        assertThatThrownBy(() -> mvc.perform(formLogin().user("admin").password("Admin@123")))
+                .isInstanceOf(AuthenticationServiceException.class);
     }
 
     @Test

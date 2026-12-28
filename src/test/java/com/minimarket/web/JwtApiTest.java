@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.minimarket.config.JwtConfig;
+import com.minimarket.dto.LoginRequest;
+import com.minimarket.dto.TokenResponse;
 import com.minimarket.entity.AppUser;
 import com.minimarket.fixtures.M3RestFixture;
 import com.minimarket.fixtures.M4UserFixture;
@@ -165,6 +167,12 @@ class JwtApiTest {
 
         assertInvalidToken(sign(jwtEncoder, "khac", expiry));
         assertInvalidToken(sign(otherKey, JwtConfig.ISSUER, expiry));
+    }
+
+    @Test
+    void passwordAndTokenAreNotPrinted() {
+        assertThat(new LoginRequest("staff", "Staff@123").toString()).contains("staff").doesNotContain("Staff@123");
+        assertThat(new TokenResponse("abc.def.ghi", "Bearer", 60).toString()).doesNotContain("abc.def.ghi");
     }
 
     private ResultActions login(String username, String password) throws Exception {

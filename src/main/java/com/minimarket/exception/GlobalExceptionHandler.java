@@ -80,6 +80,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler
+    public ProblemDetail handleInvalidField(InvalidFieldException ex) {
+        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, ex);
+        return withErrors(problem, Map.of(ex.getField(), problem.getDetail()));
+    }
+
+    @ExceptionHandler
     public ProblemDetail handleBusiness(BusinessException ex) {
         return problem(HttpStatus.BAD_REQUEST, ex);
     }

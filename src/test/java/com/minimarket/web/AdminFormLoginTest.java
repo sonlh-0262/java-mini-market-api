@@ -73,6 +73,14 @@ class AdminFormLoginTest {
     }
 
     @Test
+    void wrongPasswordShowsErrorOnForm() throws Exception {
+        mvc.perform(formLogin().user("staff").password("sai")).andExpect(redirectedUrl("/login?error"));
+        mvc.perform(get("/login?error"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("alert-danger")));
+    }
+
+    @Test
     void loginWithoutCsrfTokenIsRejected() throws Exception {
         mvc.perform(post("/login").param("username", "admin").param("password", "Admin@123"))
                 .andExpect(status().isForbidden());

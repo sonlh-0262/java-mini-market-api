@@ -16,7 +16,7 @@ Bổ sung mã đã xóa: khởi động lại ứng dụng. Mã đang có đư�
 
 ```bash
 docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "drop database if exists minimarket; create database minimarket character set utf8mb4 collate utf8mb4_0900_ai_ci"
-DB_PASSWORD=<password> ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+DB_PASSWORD=<password> JWT_SECRET=<jwt-secret> ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
 Khi sẵn sàng, log có dòng `Mini Market API sẵn sàng, có 12 sản phẩm`. Lệnh dựng MySQL và cách chạy trên PowerShell: [README](../README.md).

@@ -1,6 +1,6 @@
 package com.minimarket.entity;
 
-import com.minimarket.exception.BusinessException;
+import com.minimarket.exception.InvalidFieldException;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
@@ -40,10 +40,10 @@ public class Food extends Product {
     }
 
     private void updateFood(LocalDate mfgDate, LocalDate expDate, Supplier supplier) {
-        requireValidYear(mfgDate);
-        requireValidYear(expDate);
+        requireValidYear("mfgDate", mfgDate);
+        requireValidYear("expDate", expDate);
         if (mfgDate != null && expDate != null && expDate.isBefore(mfgDate)) {
-            throw new BusinessException("food.exp-date.before-mfg-date");
+            throw new InvalidFieldException("expDate", "food.exp-date.before-mfg-date");
         }
         this.mfgDate = mfgDate;
         this.expDate = expDate;

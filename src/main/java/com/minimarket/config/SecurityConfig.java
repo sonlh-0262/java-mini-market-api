@@ -10,7 +10,9 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -21,6 +23,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.www.BasicAuthenticationEntryPoint;
 
 @Configuration
@@ -39,7 +44,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/admin/**").hasRole(STAFF)
                         .anyRequest().hasRole(ADMIN))
-                .formLogin(form -> form.defaultSuccessUrl("/admin"))
+                .formLogin(form -> form.defaultSuccessUrl("/admin").withObjectPostProcessor(rethrowServiceErrors()))
                 .build();
     }
 
@@ -69,6 +74,22 @@ public class SecurityConfig {
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler))
                 .build();
+    }
+
+    private static ObjectPostProcessor<UsernamePasswordAuthenticationFilter> rethrowServiceErrors() {
+        AuthenticationFailureHandler showError = new SimpleUrlAuthenticationFailureHandler("/login?error");
+        return new ObjectPostProcessor<>() {
+            @Override
+            public <F extends UsernamePasswordAuthenticationFilter> F postProcess(F filter) {
+                filter.setAuthenticationFailureHandler((request, response, ex) -> {
+                    if (ex instanceof AuthenticationServiceException) {
+                        throw ex;
+                    }
+                    showError.onAuthenticationFailure(request, response, ex);
+                });
+                return filter;
+            }
+        };
     }
 
     @Bean
