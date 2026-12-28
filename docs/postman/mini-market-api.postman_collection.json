@@ -489,6 +489,40 @@
       ]
     },
     {
+      "name": "Xuất quá tồn DM001, tiếng Anh",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stock-movements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"type\":\"OUT\",\"productId\":{{dm001Id}},\"quantity\":1000000}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"type\", () => pm.expect(pm.response.json().type).to.eql(\"https://api.minimarket.example/problems/insufficient-stock\"));",
+              "pm.test(\"title\", () => pm.expect(pm.response.json().title).to.eql(\"Insufficient stock\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Tồn DM001 không đổi",
       "request": {
         "method": "GET",
@@ -503,6 +537,83 @@
             "exec": [
               "pm.test(\"200\", () => pm.response.to.have.status(200));",
               "pm.test(\"quantity\", () => pm.expect(pm.response.json().quantity).to.eql(pm.collectionVariables.get(\"dm001Quantity\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "JSON hỏng",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":"
+        },
+        "url": "{{baseUrl}}/api/products"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "URL không tồn tại",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/khong-ton-tai"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"problem+json\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sai method",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": "{{baseUrl}}/api/products"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"405\", () => pm.response.to.have.status(405));",
+              "pm.test(\"Allow\", () => pm.expect(pm.response.headers.get(\"Allow\")).to.include(\"POST\"));"
             ]
           }
         }

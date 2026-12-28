@@ -1,6 +1,7 @@
 package com.minimarket.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
@@ -173,7 +174,8 @@ class ProductApiTest {
     @Test
     void nonNumericIdReturns400() throws Exception {
         assertProblem(mvc.perform(get("/api/products/abc")), 400)
-                .andExpect(jsonPath("$.detail").value("Giá trị của id không hợp lệ"));
+                .andExpect(jsonPath("$.detail").value("Giá trị của id không hợp lệ"))
+                .andExpect(jsonPath("$.errors.id").value("Giá trị của id không hợp lệ"));
     }
 
     @Test
@@ -234,6 +236,9 @@ class ProductApiTest {
                 .andExpect(jsonPath("$.errors.size").value("size phải <= 100"));
         assertProblem(mvc.perform(get("/api/products?type=TOY")), 400)
                 .andExpect(jsonPath("$.errors.type").value("Giá trị của type không hợp lệ"));
+        assertProblem(mvc.perform(get("/api/products?page=abc")), 400)
+                .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/validation"))
+                .andExpect(jsonPath("$.errors.page").value("Giá trị của page không hợp lệ"));
     }
 
     @Test
@@ -541,7 +546,33 @@ class ProductApiTest {
     @Test
     void wrongContentTypeReturns415() throws Exception {
         assertProblem(mvc.perform(post("/api/products").contentType(MediaType.TEXT_PLAIN)
-                .content(food("TP090", "4500"))), 415);
+                .content(food("TP090", "4500"))), 415)
+                .andExpect(jsonPath("$.detail").value("Không hỗ trợ kiểu nội dung text/plain;charset=UTF-8"));
+
+        assertUnchanged();
+    }
+
+    @Test
+    void brokenJsonReturns400() throws Exception {
+        assertProblem(send(post("/api/products"), "{\"code\":"), 400)
+                .andExpect(jsonPath("$.detail").value(
+                        "Không đọc được nội dung gửi lên, hãy kiểm tra cú pháp JSON và kiểu dữ liệu"));
+
+        assertUnchanged();
+    }
+
+    @Test
+    void unknownUrlReturns404Problem() throws Exception {
+        assertProblem(mvc.perform(get("/api/khong-ton-tai")), 404)
+                .andExpect(jsonPath("$.detail").value("Không tìm thấy đường dẫn này"))
+                .andExpect(jsonPath("$.instance").value("/api/khong-ton-tai"));
+    }
+
+    @Test
+    void wrongMethodReturns405WithAllow() throws Exception {
+        assertProblem(send(put("/api/products"), food("TP090", "4500")), 405)
+                .andExpect(header().string("Allow", allOf(containsString("GET"), containsString("POST"))))
+                .andExpect(jsonPath("$.detail").value("Đường dẫn này không hỗ trợ phương thức PUT"));
 
         assertUnchanged();
     }
@@ -607,11 +638,13 @@ class ProductApiTest {
     private static ResultActions assertProblem(ResultActions result, int status) throws Exception {
         return result.andExpect(status().is(status))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(status));
+                .andExpect(jsonPath("$.status").value(status))
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     private static void assertProductNotFound(ResultActions result, long id) throws Exception {
         assertProblem(result, 404)
+                .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/product-not-found"))
                 .andExpect(jsonPath("$.title").value("Product Not Found"))
                 .andExpect(jsonPath("$.detail").value("Không tìm thấy hàng có id = " + id))
                 .andExpect(jsonPath("$.instance").value("/api/products/" + id));

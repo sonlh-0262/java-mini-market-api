@@ -3,6 +3,7 @@ package com.minimarket.aspect;
 import com.minimarket.dto.StockChange;
 import com.minimarket.exception.ErrorMessageResolver;
 import java.util.Arrays;
+import java.util.Locale;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.After;
 import org.aspectj.lang.annotation.AfterReturning;
@@ -37,7 +38,7 @@ public class StockLoggingAspect {
 
     @AfterThrowing(pointcut = "com.minimarket.aspect.CommonPointcuts.stockChange()", throwing = "ex")
     public void logFailure(JoinPoint jp, RuntimeException ex) {
-        log.warn("Thất bại {}: {}", jp.getSignature().getName(), messageResolver.resolve(ex));
+        log.warn("Thất bại {}: {}", jp.getSignature().getName(), messageResolver.resolve(ex, Locale.ROOT));
     }
 
     @After("com.minimarket.aspect.CommonPointcuts.stockChange()")

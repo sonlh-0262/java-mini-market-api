@@ -15,7 +15,7 @@ M3 (Bài 6 mở rộng): `LowStockAutoConfiguration`, tắt êm, DevTools.
 M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` cho bộ lọc, ràng buộc `page`/`size`.
 M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
 M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
-M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, `POST /api/stock-movements`.
+M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, mã loại lỗi (`type`), câu lỗi thiếu hàng theo ngôn ngữ, `POST /api/stock-movements`.
 
 ## Cách chạy
 
@@ -171,7 +171,9 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
 - `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
-- Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi được Spring nối bằng `, and `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi.
+- Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi được Spring nối bằng `, and `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
+- Mọi lỗi có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
+- Lỗi thiếu hàng theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
 - `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu nhập, xuất chưa được lưu, sẽ thêm ở Bài 11 cùng transaction với tồn kho.
 
 ## Hợp tác với AI
@@ -267,8 +269,11 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
 |---|---|---|---|---|
 | Bài 1: `ProductNotFoundException` | Kế thừa `NotFoundException` (gốc `RuntimeException`), nội dung nằm trong `messages.properties`; `delete` giữ câu `DELETE` rồi kiểm số dòng thay cho `orElseThrow` | Chấp nhận có chỉnh | Một chỗ định nghĩa câu lỗi; xóa bằng một câu lệnh nên không có khoảng hở giữa đọc và xóa | `ProductApiTest.unknownIdReturns404`, `ProductControllerTest` |
-| Bài 2: trường `errors` | `ValidationExceptionHandler` riêng, xếp trước handler của Boot | Chấp nhận | Gộp vào `GlobalExceptionHandler` rồi xếp trước Boot thì fallback `Exception` biến lỗi 400, 415 của Spring MVC thành 500 | `ProductApiTest`, `StockMovementControllerTest` |
+| Bài 2: trường `errors` | `ValidationExceptionHandler` riêng, xếp trước handler của Boot | Chấp nhận, Bài 4 thay thế | Khi chưa kế thừa `ResponseEntityExceptionHandler`, gộp vào `GlobalExceptionHandler` thì fallback `Exception` biến lỗi 400, 415 của Spring MVC thành 500 | `ProductApiTest`, `StockMovementControllerTest` |
 | Bài 2: `size` lớn hơn 100 | Trả 400 ở mọi endpoint danh sách | Chấp nhận | Đề yêu cầu; client biết mình gửi sai thay vì nhận thiếu dòng | `ProductApiTest`, `CategoryApiTest`, `ReportApiTest` |
 | Bài 3: `POST /api/stock-movements` | `StockMovementService` tìm mã theo `id` rồi gọi `InventoryService` theo mã | Chấp nhận có chỉnh | Tìm mã và trừ tồn là hai transaction: sản phẩm bị xóa rồi tạo lại cùng mã ở giữa thì trừ nhầm. Đổi sang một câu `UPDATE` theo `id`, vẫn gọi qua proxy nên transaction và audit vẫn chạy | `StockMovementApiTest` |
 | Bài 3: nhập vượt giới hạn `int` | Thêm điều kiện vào câu `UPDATE`, trả 409 | Chấp nhận | CSDL từ chối số quá lớn, client nhận 500 dù lỗi do số lượng gửi lên | `StockMovementApiTest.importingBeyondMaximumReturns409AndKeepsStock` |
 | Review Bài 3: `AuditLog` trong bộ nhớ | Chỉ giữ 1000 bản ghi mới nhất, log vẫn ghi đủ | Chấp nhận | Từ khi có endpoint xuất kho, danh sách không giới hạn sẽ làm đầy bộ nhớ | `AuditLogTest` |
+| Bài 4: kế thừa `ResponseEntityExceptionHandler` | `GlobalExceptionHandler` kế thừa và ghi đè hai handler validation; thêm `ProblemDetailAdvice` cho request chưa tới controller | Chấp nhận có chỉnh | Handler của Boot tự tắt khi có lớp kế thừa. `GlobalExceptionHandler` chỉ nhận lỗi của `@RestController` nên URL lạ 404 và sai method 405 sẽ mất `ProblemDetail` nếu thiếu `ProblemDetailAdvice` | `ProductApiTest`: `unknownUrlReturns404Problem`, `wrongMethodReturns405WithAllow` |
+| Bài 4: `timestamp` cho mọi lỗi | Đặt ở một `ResponseBodyAdvice` thay vì từng handler | Chấp nhận | Handler mới không thể quên | `assertProblem` trong `ProductApiTest`, `StockMovementApiTest` |
+| Bài 4: `messages_en.properties` | Thêm `spring.web.locale: vi`; audit và log luôn dùng tiếng Việt | Chấp nhận có chỉnh | Không có mặc định thì request thiếu `Accept-Language` nhận ngôn ngữ của máy chủ, và nội dung audit đổi theo client | `StockMovementApiTest`, `ErrorMessageResolverTest` |

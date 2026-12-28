@@ -23,6 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -81,6 +82,23 @@ class StockMovementApiTest {
     }
 
     @Test
+    void insufficientStockHasTypeAndDefaultsToVietnamese() throws Exception {
+        assertProblem(move("OUT", fixture.productId("DM001"), 5), 409)
+                .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/insufficient-stock"))
+                .andExpect(jsonPath("$.title").value("Không đủ hàng trong kho"));
+    }
+
+    @Test
+    void englishClientGetsEnglishProblemWhileAuditStaysVietnamese() throws Exception {
+        assertProblem(mvc.perform(movement("OUT", fixture.productId("DM001"), 5).header("Accept-Language", "en")), 409)
+                .andExpect(jsonPath("$.title").value("Insufficient stock"))
+                .andExpect(jsonPath("$.detail").value("Product DM001 has only 2 left, cannot take 5"));
+
+        assertThat(auditLog.findAll().getLast().outcome())
+                .isEqualTo("FAILED: Không đủ tồn kho DM001: còn 2, yêu cầu 5");
+    }
+
+    @Test
     void importingBeyondMaximumReturns409AndKeepsStock() throws Exception {
         assertProblem(move("IN", fixture.productId("DM001"), Integer.MAX_VALUE), 409)
                 .andExpect(jsonPath("$.detail").value("Tồn kho DM001 vượt quá số lượng tối đa"));
@@ -114,8 +132,12 @@ class StockMovementApiTest {
     }
 
     private ResultActions move(String type, Long productId, int quantity) throws Exception {
-        return mvc.perform(post("/api/stock-movements").contentType(MediaType.APPLICATION_JSON).content("""
-                {"type":"%s","productId":%d,"quantity":%d}""".formatted(type, productId, quantity)));
+        return mvc.perform(movement(type, productId, quantity));
+    }
+
+    private static MockHttpServletRequestBuilder movement(String type, Long productId, int quantity) {
+        return post("/api/stock-movements").contentType(MediaType.APPLICATION_JSON).content("""
+                {"type":"%s","productId":%d,"quantity":%d}""".formatted(type, productId, quantity));
     }
 
     private Product product(String code) {
@@ -125,6 +147,7 @@ class StockMovementApiTest {
     private static ResultActions assertProblem(ResultActions result, int status) throws Exception {
         return result.andExpect(status().is(status))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(status));
+                .andExpect(jsonPath("$.status").value(status))
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 }

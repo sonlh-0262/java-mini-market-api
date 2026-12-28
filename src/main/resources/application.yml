@@ -19,9 +19,8 @@ spring:
     datatype:
       enum:
         fail-on-numbers-for-enums: true
-  mvc:
-    problemdetails:
-      enabled: true
+  web:
+    locale: vi
 management:
   endpoints:
     web:

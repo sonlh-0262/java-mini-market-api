@@ -5,6 +5,7 @@ import com.minimarket.entity.Product;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.repository.ProductRepository;
 import java.time.Clock;
+import java.util.Locale;
 import java.util.Optional;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -56,7 +57,7 @@ public class AuditAspect {
             }
             return result;
         } catch (RuntimeException ex) {
-            record(action, code, qty, before, before, "FAILED: " + messageResolver.resolve(ex));
+            record(action, code, qty, before, before, "FAILED: " + messageResolver.resolve(ex, Locale.ROOT));
             throw ex;
         }
     }

@@ -61,6 +61,7 @@ class StockMovementControllerTest {
     void invalidFieldReturns400(String valid, String invalid, String field, String message) throws Exception {
         send(BODY.replace(valid, invalid))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/validation"))
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors." + field).value(message));
 
