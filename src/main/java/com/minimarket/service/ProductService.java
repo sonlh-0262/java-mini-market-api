@@ -200,7 +200,7 @@ public class ProductService {
         return ProductResponse.from(product, vat.rateFor(product.getType()));
     }
 
-    private Product getById(Long id) {
+    public Product getById(Long id) {
         return productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(id));
     }

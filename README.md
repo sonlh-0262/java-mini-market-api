@@ -15,6 +15,7 @@ M3 (Bài 6 mở rộng): `LowStockAutoConfiguration`, tắt êm, DevTools.
 M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` cho bộ lọc, ràng buộc `page`/`size`.
 M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
 M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
+M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, `POST /api/stock-movements`.
 
 ## Cách chạy
 
@@ -164,12 +165,14 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `DELETE /api/products/{id}` | 204 | 404, 409 đang được tham chiếu, 412 `If-Match` đã cũ |
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
 | `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
+| `POST /api/stock-movements` | 200, tồn trước và sau | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
 
 - `page` từ 0; `size` mặc định 20, từ 1 đến 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
 - `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
 - Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi được Spring nối bằng `, and `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi.
+- `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu nhập, xuất chưa được lưu, sẽ thêm ở Bài 11 cùng transaction với tồn kho.
 
 ## Hợp tác với AI
 
@@ -258,3 +261,14 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 5: metadata cấu hình | `spring-boot-configuration-processor` trong `annotationProcessorPaths` | Chấp nhận | IDE gợi ý khóa `minimarket.*`, không thêm thư viện vào jar | `target/classes/META-INF/spring-configuration-metadata.json` có `minimarket.vat.food`; `StockPropertiesTest` |
 | Review PR #4: lượt quét chạy ở mọi instance | ShedLock 7.13.0 với `JdbcTemplateLockProvider`, giờ của CSDL | Chấp nhận | Khóa nằm trong CSDL nên đúng khi chạy nhiều instance; thiếu bảng khóa thì ứng dụng dừng | `LowStockAlertTest.scanIsSkippedWhileLockIsHeld`, `SchedulingConfigTest`; chạy 2 instance `prod` chung CSDL, cron 15 giây: tổng cộng 1 lượt quét |
 | Review PR #4: câu lỗi 400 | Khai `problemDetail.<exception>` và mã ràng buộc trong `messages.properties` | Chấp nhận | Không cần thêm handler; client biết trường nào sai | `ProductApiTest`, `CategoryApiTest`, `ReportApiTest` kiểm `$.detail` |
+
+### Milestone M4 — Bài 9 (Handle Exception)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: `ProductNotFoundException` | Kế thừa `NotFoundException` (gốc `RuntimeException`), nội dung nằm trong `messages.properties`; `delete` giữ câu `DELETE` rồi kiểm số dòng thay cho `orElseThrow` | Chấp nhận có chỉnh | Một chỗ định nghĩa câu lỗi; xóa bằng một câu lệnh nên không có khoảng hở giữa đọc và xóa | `ProductApiTest.unknownIdReturns404`, `ProductControllerTest` |
+| Bài 2: trường `errors` | `ValidationExceptionHandler` riêng, xếp trước handler của Boot | Chấp nhận | Gộp vào `GlobalExceptionHandler` rồi xếp trước Boot thì fallback `Exception` biến lỗi 400, 415 của Spring MVC thành 500 | `ProductApiTest`, `StockMovementControllerTest` |
+| Bài 2: `size` lớn hơn 100 | Trả 400 ở mọi endpoint danh sách | Chấp nhận | Đề yêu cầu; client biết mình gửi sai thay vì nhận thiếu dòng | `ProductApiTest`, `CategoryApiTest`, `ReportApiTest` |
+| Bài 3: `POST /api/stock-movements` | `StockMovementService` tìm mã theo `id` rồi gọi `InventoryService` theo mã | Chấp nhận có chỉnh | Tìm mã và trừ tồn là hai transaction: sản phẩm bị xóa rồi tạo lại cùng mã ở giữa thì trừ nhầm. Đổi sang một câu `UPDATE` theo `id`, vẫn gọi qua proxy nên transaction và audit vẫn chạy | `StockMovementApiTest` |
+| Bài 3: nhập vượt giới hạn `int` | Thêm điều kiện vào câu `UPDATE`, trả 409 | Chấp nhận | CSDL từ chối số quá lớn, client nhận 500 dù lỗi do số lượng gửi lên | `StockMovementApiTest.importingBeyondMaximumReturns409AndKeepsStock` |
+| Review Bài 3: `AuditLog` trong bộ nhớ | Chỉ giữ 1000 bản ghi mới nhất, log vẫn ghi đủ | Chấp nhận | Từ khi có endpoint xuất kho, danh sách không giới hạn sẽ làm đầy bộ nhớ | `AuditLogTest` |

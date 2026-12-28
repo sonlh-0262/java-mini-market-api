@@ -123,7 +123,8 @@ class ProductControllerTest {
         given(productService.create(any())).willThrow(writeFailure(ConstraintKind.UNIQUE, "Duplicate entry 'TP090'"));
 
         mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body(1)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Dữ liệu bị trùng hoặc đã thay đổi, vui lòng thử lại"));
 
         assertThat(output).contains("WARN").doesNotContain("Duplicate entry");
     }

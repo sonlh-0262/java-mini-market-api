@@ -450,7 +450,7 @@ class ProductApiTest {
     @ValueSource(strings = {"TP001", "tp001", " TP001 "})
     void duplicateCodeReturns409(String code) throws Exception {
         assertProblem(send(post("/api/products"), food(code, "1000")), 409)
-                .andExpect(jsonPath("$.detail", containsString("TP001")));
+                .andExpect(jsonPath("$.detail").value("Mã sản phẩm TP001 đã tồn tại"));
 
         assertUnchanged();
     }

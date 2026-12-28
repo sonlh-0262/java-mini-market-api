@@ -46,6 +46,15 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.CONFLICT, ex);
     }
 
+    @ExceptionHandler
+    public ProblemDetail handleInsufficientStock(InsufficientStockException ex) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, ex);
+        problem.setProperty("productCode", ex.getProductCode());
+        problem.setProperty("requested", ex.getRequested());
+        problem.setProperty("available", ex.getAvailable());
+        return problem;
+    }
+
     @ExceptionHandler({DataIntegrityViolationException.class, OptimisticLockingFailureException.class})
     public ProblemDetail handleWriteFailure(DataAccessException ex, HttpServletRequest request) {
         String conflictKey = conflictKey(ex);

@@ -39,7 +39,9 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"200\", () => pm.response.to.have.status(200));",
-              "pm.collectionVariables.set(\"electronicsCategoryId\", pm.response.json().content[0].categoryId);"
+              "pm.collectionVariables.set(\"electronicsCategoryId\", pm.response.json().content[0].categoryId);",
+              "pm.collectionVariables.set(\"dm001Id\", pm.response.json().content[0].id);",
+              "pm.collectionVariables.set(\"dm001Quantity\", pm.response.json().content[0].quantity);"
             ]
           }
         }
@@ -453,6 +455,58 @@
           }
         }
       ]
+    },
+    {
+      "name": "Xuất quá tồn DM001",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stock-movements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"type\":\"OUT\",\"productId\":{{dm001Id}},\"quantity\":1000000}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"requested, available\", () => {",
+              "    pm.expect(pm.response.json().requested).to.eql(1000000);",
+              "    pm.expect(pm.response.json().available).to.eql(pm.collectionVariables.get(\"dm001Quantity\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tồn DM001 không đổi",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products/{{dm001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"quantity\", () => pm.expect(pm.response.json().quantity).to.eql(pm.collectionVariables.get(\"dm001Quantity\")));"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -486,6 +540,14 @@
     },
     {
       "key": "etag",
+      "value": ""
+    },
+    {
+      "key": "dm001Id",
+      "value": ""
+    },
+    {
+      "key": "dm001Quantity",
       "value": ""
     }
   ]
