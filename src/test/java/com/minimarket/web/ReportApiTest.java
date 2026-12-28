@@ -62,7 +62,7 @@ class ReportApiTest {
         mvc.perform(get("/api/reports/low-stock?size=1"))
                 .andExpect(jsonPath("$.content[*].code", contains("TP001")))
                 .andExpect(jsonPath("$.page.totalElements").value(2));
-        mvc.perform(get("/api/reports/low-stock?size=1000"))
+        mvc.perform(get("/api/reports/low-stock?size=100"))
                 .andExpect(jsonPath("$.content[*].code", contains("TP001", "DM001")))
                 .andExpect(jsonPath("$.page.size").value(100));
     }
@@ -81,6 +81,7 @@ class ReportApiTest {
             "page=-1    | page phải >= 0",
             "page=abc   | Giá trị của page không hợp lệ",
             "size=0     | size phải > 0",
+            "size=101   | size phải <= 100",
             "sort=abc,asc | Không hỗ trợ sắp xếp theo abc"
     })
     void invalidPageOrSortReturns400(String query, String detail) throws Exception {

@@ -165,11 +165,11 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
 | `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
 
-- `page` từ 0; `size` mặc định 20, từ 1, lớn hơn 100 thì lấy 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
+- `page` từ 0; `size` mặc định 20, từ 1 đến 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
 - `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
-- Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi được Spring nối bằng `, and `.
+- Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi được Spring nối bằng `, and `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi.
 
 ## Hợp tác với AI
 

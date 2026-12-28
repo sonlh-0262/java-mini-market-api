@@ -154,6 +154,7 @@ class ProductApiTest {
             "size=abc, Giá trị của size không hợp lệ",
             "page=-1, page phải >= 0",
             "size=0, size phải > 0",
+            "size=101, size phải <= 100",
             "sort=abc, Không hỗ trợ sắp xếp theo abc"
     })
     void invalidParameterIsNamedInDetail(String query, String detail) throws Exception {
@@ -211,10 +212,35 @@ class ProductApiTest {
     }
 
     @Test
-    void pageSizeIsCappedAt100() throws Exception {
-        mvc.perform(get("/api/products?size=100000"))
+    void pageSizeUpTo100IsAccepted() throws Exception {
+        mvc.perform(get("/api/products?size=100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.size").value(100));
+    }
+
+    @Test
+    void everyInvalidParameterHasItsOwnError() throws Exception {
+        assertProblem(mvc.perform(get("/api/products?page=-1&size=500")), 400)
+                .andExpect(jsonPath("$.errors.length()").value(2))
+                .andExpect(jsonPath("$.errors.page").value("page phải >= 0"))
+                .andExpect(jsonPath("$.errors.size").value("size phải <= 100"));
+        assertProblem(mvc.perform(get("/api/products?type=TOY")), 400)
+                .andExpect(jsonPath("$.errors.type").value("Giá trị của type không hợp lệ"));
+    }
+
+    @Test
+    void everyInvalidFieldHasItsOwnError() throws Exception {
+        String body = food("tp1", "-5000");
+
+        for (MockHttpServletRequestBuilder request : List.of(post("/api/products"),
+                putCurrent(fixture.productId("TP001")))) {
+            assertProblem(send(request, body), 400)
+                    .andExpect(jsonPath("$.errors.length()").value(2))
+                    .andExpect(jsonPath("$.errors.code").value("Mã hàng gồm TP, SS hoặc DM và 3 chữ số, ví dụ TP001"))
+                    .andExpect(jsonPath("$.errors.price").value("price phải > 0"));
+        }
+
+        assertUnchanged();
     }
 
     @ParameterizedTest
@@ -481,6 +507,8 @@ class ProductApiTest {
             "\"quantity\":100      | \"quantity\":-1       | quantity phải >= 0",
             "\"price\":4500        | \"price\":0           | price phải > 0",
             "\"price\":4500        | \"price\":12345678901 | price có tối đa 10 chữ số phần nguyên và 2 chữ số thập phân",
+            "\"TP090\"             | null                  | code không được để trống",
+            "\"TP090\"             | \"   \"               | Mã hàng gồm TP, SS hoặc DM và 3 chữ số, ví dụ TP001",
             "\"FOOD\"              | null                  | type không được để trống",
             "\"Mì Hảo Hảo\"        | \"   \"               | name không được để trống",
             "\"FOOD\"              | \"TOY\"               | Không đọc được nội dung gửi lên, hãy kiểm tra cú pháp JSON và kiểu dữ liệu"

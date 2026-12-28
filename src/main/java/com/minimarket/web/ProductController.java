@@ -5,6 +5,7 @@ import com.minimarket.dto.ProductRequest;
 import com.minimarket.dto.ProductResponse;
 import com.minimarket.service.ProductService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.net.URI;
@@ -43,7 +44,8 @@ public class ProductController {
     @GetMapping
     public PagedModel<ProductResponse> search(@ModelAttribute ProductFilter filter,
                                               @RequestParam(defaultValue = "0") @PositiveOrZero int page,
-                                              @RequestParam(defaultValue = "20") @Positive int size,
+                                              @RequestParam(defaultValue = "20")
+                                              @Positive @Max(ProductService.MAX_PAGE_SIZE) int size,
                                               @SortDefault("name") Sort sort) {
         return new PagedModel<>(productService.search(filter, PageRequest.of(page, size, sort)));
     }

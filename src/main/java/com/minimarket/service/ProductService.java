@@ -38,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProductService {
 
-    static final int MAX_PAGE_SIZE = 100;
+    public static final int MAX_PAGE_SIZE = 100;
     static final Set<String> SORT_FIELDS = Set.of("code", "name", "price", "quantity");
 
     private final ProductRepository productRepository;

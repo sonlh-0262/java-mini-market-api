@@ -60,7 +60,7 @@ class CategoryApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].code", contains("TP102", "TP103")))
                 .andExpect(jsonPath("$.page.totalElements").value(102));
-        mvc.perform(get("/api/categories/{id}/products?size=1000", id))
+        mvc.perform(get("/api/categories/{id}/products?size=100", id))
                 .andExpect(jsonPath("$.content.length()").value(100));
     }
 
@@ -69,6 +69,7 @@ class CategoryApiTest {
             "page=-1    | page phải >= 0",
             "page=abc   | Giá trị của page không hợp lệ",
             "size=0     | size phải > 0",
+            "size=101   | size phải <= 100",
             "size=abc   | Giá trị của size không hợp lệ",
             "sort=abc,asc | Không hỗ trợ sắp xếp theo abc"
     })

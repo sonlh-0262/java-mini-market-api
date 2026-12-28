@@ -2,6 +2,7 @@ package com.minimarket.web;
 
 import com.minimarket.dto.ProductResponse;
 import com.minimarket.service.ProductService;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.data.domain.PageRequest;
@@ -27,7 +28,8 @@ public class CategoryController {
     @GetMapping("/{id}/products")
     public PagedModel<ProductResponse> products(@PathVariable Long id,
                                                 @RequestParam(defaultValue = "0") @PositiveOrZero int page,
-                                                @RequestParam(defaultValue = "20") @Positive int size,
+                                                @RequestParam(defaultValue = "20")
+                                                @Positive @Max(ProductService.MAX_PAGE_SIZE) int size,
                                                 @SortDefault("code") Sort sort) {
         return new PagedModel<>(productService.findByCategory(id, PageRequest.of(page, size, sort)));
     }

@@ -330,11 +330,11 @@
       ]
     },
     {
-      "name": "Kích thước trang tối đa 100",
+      "name": "Kích thước trang quá 100",
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/api/products?size=100000"
+        "url": "{{baseUrl}}/api/products?size=500"
       },
       "event": [
         {
@@ -342,8 +342,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"size\", () => pm.expect(pm.response.json().page.size).to.eql(100));"
+              "pm.test(\"400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"errors.size\", () => pm.expect(pm.response.json().errors.size).to.eql(\"size phải <= 100\"));"
             ]
           }
         }
