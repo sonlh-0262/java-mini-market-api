@@ -818,6 +818,97 @@
           }
         }
       ]
+    },
+    {
+      "name": "Preflight từ frontend quản trị",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "OPTIONS",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "http://localhost:5173"
+          },
+          {
+            "key": "Access-Control-Request-Method",
+            "value": "PUT"
+          },
+          {
+            "key": "Access-Control-Request-Headers",
+            "value": "authorization, content-type, if-match"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Allow-Origin\", () => pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(\"http://localhost:5173\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Preflight từ nguồn lạ",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "OPTIONS",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "http://evil.example"
+          },
+          {
+            "key": "Access-Control-Request-Method",
+            "value": "PUT"
+          },
+          {
+            "key": "Access-Control-Request-Headers",
+            "value": "authorization, content-type, if-match"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Không có Allow-Origin\", () => pm.expect(pm.response.headers.has(\"Access-Control-Allow-Origin\")).to.be.false);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Đơn hàng không tồn tại",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/orders/0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [

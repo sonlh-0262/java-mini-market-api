@@ -13,6 +13,7 @@ import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -43,6 +44,7 @@ public class ReportService {
                 .setScale(0, RoundingMode.HALF_UP);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     public VatReport vatReport() {
         Map<ProductType, BigDecimal> byType = new EnumMap<>(ProductType.class);
         for (ProductType type : ProductType.values()) {

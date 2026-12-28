@@ -13,6 +13,9 @@ spring:
     init:
       mode: always
       schema-locations: classpath:shedlock.sql
+minimarket:
+  cors:
+    allowed-origins: http://localhost:5173
 logging:
   level:
     com.minimarket: DEBUG

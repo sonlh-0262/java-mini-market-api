@@ -1,10 +1,12 @@
 package com.minimarket.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -102,6 +104,7 @@ class SecurityApiTest {
             "GET    | /api/categories/{categoryId}/products  | 401 | 200 | 200",
             "POST   | /api/categories/{categoryId}/products  | 401 | 403 | 403",
             "POST   | /api/stock-movements                   | 401 | 400 | 400",
+            "GET    | /api/orders/0                          | 401 | 404 | 404",
             "GET    | /api/reports/vat                       | 401 | 403 | 200",
             "GET    | /api/reports/low-stock                 | 401 | 403 | 200",
             "GET    | /actuator/health                       | 200 | 200 | 200",
@@ -116,6 +119,31 @@ class SecurityApiTest {
         expectStatus(method, url, httpBasic("staff", "Staff@123"), staff);
         assertThat(products.count()).isEqualTo(3);
         expectStatus(method, url, httpBasic("admin", "Admin@123"), admin);
+    }
+
+    @Test
+    void preflightFromAdminFrontendIsAllowedWithoutLogin() throws Exception {
+        mvc.perform(preflight("http://localhost:5173"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Allow-Methods", containsString("PUT")))
+                .andExpect(header().string("Access-Control-Allow-Headers", containsString("if-match")));
+    }
+
+    @Test
+    void preflightFromUnknownOriginIsRejected() throws Exception {
+        mvc.perform(preflight("http://evil.example"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"))
+                .andExpect(content().string("Invalid CORS request"));
+    }
+
+    @Test
+    void frontendCanReadEtag() throws Exception {
+        mvc.perform(get("/api/products/{id}", fixture.productId("TP001")).with(httpBasic("staff", "Staff@123"))
+                        .header("Origin", "http://localhost:5173"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Expose-Headers", containsString("ETag")));
     }
 
     @Test
@@ -143,6 +171,12 @@ class SecurityApiTest {
         assertThat(appUsers.findByUsername("admin").orElseThrow().getPassword())
                 .hasSize(60)
                 .startsWith("$2a$10$");
+    }
+
+    private static MockHttpServletRequestBuilder preflight(String origin) {
+        return options("/api/products/1").header("Origin", origin)
+                .header("Access-Control-Request-Method", "PUT")
+                .header("Access-Control-Request-Headers", "authorization, content-type, if-match");
     }
 
     private void expectStatus(String method, String url, RequestPostProcessor credentials, int expected)

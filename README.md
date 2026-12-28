@@ -131,7 +131,7 @@ Chạy câu sau tại dấu nhắc `mysql>`, `<hash>` là phần sau `admin:` c�
 insert into app_user (username, password, role, enabled) values ('admin', '<hash>', 'ADMIN', 1);
 ```
 
-DB `prod` tạo trước Bài 10 thì ứng dụng dừng vì thiếu bảng `app_user`: chạy câu `create table app_user` trong [db/schema.sql](db/schema.sql) một lần.
+DB `prod` tạo trước Bài 10 thì ứng dụng dừng vì thiếu bảng `app_user`, `orders`: chạy hai câu `create table` tương ứng trong [db/schema.sql](db/schema.sql) một lần.
 
 Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` (không cần đăng nhập); `/actuator/info` cần tài khoản `ADMIN`.
 
@@ -183,6 +183,7 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
 | `POST /api/stock-movements` | 200, tồn trước và sau | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
 | `GET /api/reports/vat` | 200, tiền VAT của hàng tồn: `byType` theo loại, `total` | |
+| `GET /api/orders/{id}` | 200, `id` và `createdBy` | 403 đơn của người khác, 404 |
 | `GET /api/me` | 200, `username` và `authorities` của người đang đăng nhập | |
 
 Mọi request phải gửi tài khoản bằng HTTP Basic, ví dụ `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm `WWW-Authenticate: Basic`, sai quyền trả 403.
@@ -192,11 +193,14 @@ Mọi request phải gửi tài khoản bằng HTTP Basic, ví dụ `curl -u adm
 | `GET /api/products/**`, `GET /api/categories/**` | 401 | Có | Có |
 | `POST`, `PUT`, `DELETE /api/products/**` | 401 | 403 | Có |
 | `/api/stock-movements` | 401 | Có | Có |
+| `GET /api/orders/{id}` | 401 | Chỉ đơn mình tạo | Có |
 | `/api/reports/**`, `/actuator/info` | 401 | 403 | Có |
 | `/actuator/health` | Có | Có | Có |
-| URL không có trong bảng | 401 | 403 | 403 |
+| URL hoặc phương thức không có trong bảng (kể cả `HEAD`) | 401 | 403 | 403 |
 
-- 401 và 403 do phân quyền theo URL có body JSON mặc định của Spring Boot (`status`, `error`, `path`), không phải `ProblemDetail`.
+- 401 và 403 do phân quyền theo URL có body JSON mặc định của Spring Boot (`status`, `error`, `path`), không phải `ProblemDetail`. 403 do service từ chối (đơn của người khác, `GET /api/reports/vat`) là `ProblemDetail`.
+- Frontend khác nguồn phải có trong `minimarket.cors.allowed-origins` (`dev`: `http://localhost:5173`; `prod`: mặc định không cho nguồn nào, đặt bằng `MINIMARKET_CORS_ALLOWEDORIGINS`). CORS chỉ chặn JavaScript trong trình duyệt, không thay cho đăng nhập.
+- Chưa có API đặt hàng: bảng `orders` mới có `id` và `created_by`, phần dòng hàng, tổng tiền và trừ tồn làm ở Bài 11.
 - API không tạo session và tắt CSRF. Trình duyệt vẫn có thể tự gửi lại tài khoản Basic đã nhập, nhưng trang khác nguồn không ghi được dữ liệu: `PUT`, `DELETE` và `POST` với `Content-Type: application/json` phải qua preflight CORS, còn `POST` từ form HTML bị trả 415. Endpoint `POST` mới phải nhận body JSON để giữ được điều này.
 
 - `page` từ 0; `size` mặc định 20, từ 1 đến 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
@@ -321,3 +325,6 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 2: URL ngoài ma trận | `anyRequest().denyAll()`; riêng `/actuator/**` cho `ADMIN` | Chấp nhận có chỉnh | Cấu hình mẫu chặn luôn `/actuator/info` đang dùng. Không khai `/api/suppliers`, `/api/users` vì chưa có endpoint | `SecurityApiTest.roleMatrix` |
 | Bài 2: `GET /api/reports/vat` | `ReportService.vatReport` cộng `vatOf` của từng sản phẩm theo loại | Chấp nhận có chỉnh | Đề đặt trong `InventoryService`; phép tính và làm tròn VAT đã nằm ở `ReportService` | `ReportApiTest.vatIsTotalledByType` |
 | Bài 2: tắt CSRF | Tắt cho API, ghi lý do ở mục API | Chấp nhận | `STATELESS` không đủ để bỏ CSRF vì trình duyệt nhớ tài khoản Basic; phần chặn là preflight CORS và 415 | `ProductApiTest.wrongContentTypeReturns415` |
+| Bài 3: `createdBy` của đơn hàng | Tạo `Order` tối thiểu và `GET /api/orders/{id}`, chưa làm đặt hàng | Chấp nhận có chỉnh | Đề giả định `Order` đã có; cấu trúc đơn chưa được chốt và đặt hàng thuộc Bài 11 | `OrderApiTest` |
+| Bài 3: `@PreAuthorize` cho báo cáo VAT | Đặt ở `ReportService.vatReport`; test mở URL bằng một `SecurityFilterChain` ưu tiên cao hơn | Chấp nhận | Kiểm được lớp service từ chối mà không phải sửa tạm code | `ReportMethodSecurityTest`; đỏ khi xóa `@PreAuthorize` hoặc handler `AccessDeniedException` |
+| Bài 3: CORS | Nguồn đọc từ cấu hình; thêm `If-Match`, `If-None-Match`, cho đọc `ETag`, `Location` | Chấp nhận có chỉnh | Mẫu của slide thiếu các header này nên frontend không `PUT` được sản phẩm | `SecurityApiTest`: `preflightFromAdminFrontendIsAllowedWithoutLogin`, `frontendCanReadEtag` |

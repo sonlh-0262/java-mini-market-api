@@ -54,6 +54,11 @@ create table app_user (
     enabled bit not null
 );
 
+create table orders (
+    id bigint not null auto_increment primary key,
+    created_by varchar(50) not null
+);
+
 create table shedlock (
     name varchar(64) not null primary key,
     lock_until timestamp(3) not null,
