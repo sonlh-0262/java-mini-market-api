@@ -16,6 +16,7 @@ import com.minimarket.entity.Supplier;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ConflictException;
 import com.minimarket.exception.NotFoundException;
+import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
@@ -148,7 +149,7 @@ public class ProductService {
     @Transactional
     public void delete(Long id) {
         if (productRepository.removeById(id) == 0) {
-            throw new NotFoundException("product.not-found", id.toString());
+            throw new ProductNotFoundException(id);
         }
     }
 
@@ -201,7 +202,7 @@ public class ProductService {
 
     private Product getById(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("product.not-found", id.toString()));
+                .orElseThrow(() -> new ProductNotFoundException(id));
     }
 
     private Category category(Long id) {

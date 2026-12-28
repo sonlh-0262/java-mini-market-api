@@ -1,9 +1,5 @@
-package com.minimarket.web;
+package com.minimarket.exception;
 
-import com.minimarket.exception.BusinessException;
-import com.minimarket.exception.ConflictException;
-import com.minimarket.exception.ErrorMessageResolver;
-import com.minimarket.exception.NotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -18,13 +14,13 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(annotations = RestController.class)
-public class ApiExceptionHandler {
+public class GlobalExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private final ErrorMessageResolver messageResolver;
 
-    public ApiExceptionHandler(ErrorMessageResolver messageResolver) {
+    public GlobalExceptionHandler(ErrorMessageResolver messageResolver) {
         this.messageResolver = messageResolver;
     }
 
@@ -36,6 +32,13 @@ public class ApiExceptionHandler {
     @ExceptionHandler
     public ProblemDetail handleNotFound(NotFoundException ex) {
         return problem(HttpStatus.NOT_FOUND, ex);
+    }
+
+    @ExceptionHandler
+    public ProblemDetail handleProductNotFound(ProductNotFoundException ex) {
+        ProblemDetail problem = problem(HttpStatus.NOT_FOUND, ex);
+        problem.setTitle("Product Not Found");
+        return problem;
     }
 
     @ExceptionHandler

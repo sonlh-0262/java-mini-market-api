@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.minimarket.dto.ProductResponse;
 import com.minimarket.entity.ProductType;
 import com.minimarket.exception.ErrorMessageResolver;
-import com.minimarket.exception.NotFoundException;
+import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.service.ProductService;
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -84,18 +84,24 @@ class ProductControllerTest {
 
     @Test
     void getUnknownIdReturns404() throws Exception {
-        given(productService.findById(999L)).willThrow(new NotFoundException("product.not-found", "999"));
+        given(productService.findById(999L)).willThrow(new ProductNotFoundException(999L));
 
         mvc.perform(get("/api/products/999"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("Không tìm thấy sản phẩm 999"));
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Product Not Found"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Không tìm thấy hàng có id = 999"))
+                .andExpect(jsonPath("$.instance").value("/api/products/999"));
     }
 
     @Test
-    void unexpectedErrorReturns500ProblemWithoutCause() throws Exception {
+    void unexpectedErrorReturns500ProblemAndLogsStackTrace(CapturedOutput output) throws Exception {
         given(productService.findById(4L)).willThrow(new IllegalStateException("secret"));
 
         expectServerError(mvc.perform(get("/api/products/4")));
+
+        assertThat(output).contains("ERROR", "java.lang.IllegalStateException: secret", "at com.minimarket");
     }
 
     @Test

@@ -110,9 +110,11 @@ class ProductApiTest {
     void unknownIdReturns404() throws Exception {
         long unknownId = deletedId();
 
-        assertProblem(mvc.perform(get("/api/products/{id}", unknownId)), 404);
-        assertProblem(mvc.perform(delete("/api/products/{id}", unknownId)), 404);
-        assertProblem(send(put("/api/products/{id}", unknownId).header("If-Match", "\"0\""), food("TP090", "32000")), 404);
+        assertProductNotFound(mvc.perform(get("/api/products/{id}", unknownId)), unknownId);
+        assertProductNotFound(mvc.perform(delete("/api/products/{id}", unknownId)), unknownId);
+        assertProductNotFound(mvc.perform(delete("/api/products/{id}", unknownId).header("If-Match", "\"0\"")), unknownId);
+        assertProductNotFound(send(put("/api/products/{id}", unknownId).header("If-Match", "\"0\""),
+                food("TP090", "32000")), unknownId);
     }
 
     @ParameterizedTest
@@ -570,6 +572,13 @@ class ProductApiTest {
         return result.andExpect(status().is(status))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(status));
+    }
+
+    private static void assertProductNotFound(ResultActions result, long id) throws Exception {
+        assertProblem(result, 404)
+                .andExpect(jsonPath("$.title").value("Product Not Found"))
+                .andExpect(jsonPath("$.detail").value("Không tìm thấy hàng có id = " + id))
+                .andExpect(jsonPath("$.instance").value("/api/products/" + id));
     }
 
     private void assertUnchanged() {
