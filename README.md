@@ -14,6 +14,7 @@ M3 (Bài 6): thêm Actuator, đối chiếu cấu trúc Boot, starter và auto-c
 M3 (Bài 6 mở rộng): `LowStockAutoConfiguration`, tắt êm, DevTools.
 M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` cho bộ lọc, ràng buộc `page`/`size`.
 M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
+M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
 
 ## Cách chạy
 
@@ -155,3 +156,9 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 3: bổ sung ca biên validation | Áp cùng ràng buộc `page`, `size` cho `GET /api/categories/{id}/products`; thêm ca `name` dài 101 ký tự và kiểm service không bị gọi khi request sai | Chấp nhận | Hai endpoint danh sách phải cùng một quy tắc | `CategoryApiTest`, `ProductControllerTest.invalidRequestDoesNotReachService`, `ProductApiTest.nameLongerThan100Returns400` |
 | Bài 4: slice test cho repository | Chuyển `ProductRepositoryTest` sang `@DataJpaTest`, giữ DB của profile `test` bằng `Replace.NONE` | Chấp nhận | Mặc định `@DataJpaTest` tự thay DB nên sẽ bỏ qua `TEST_DB_URL` | Log `ProductControllerTest` không có `HikariPool`; xóa `@Valid` thì ca giá âm thất bại |
 | Bài 5: chọn notifier theo cấu hình, quét tồn kho | `NotificationConfig` với `@ConditionalOnProperty` thay `@Primary`/`@Qualifier` của Bài 1; `@Async` cho kênh email; tắt lịch quét trong profile `test` | Chấp nhận | Mỗi lần chạy chỉ có một notifier; lịch 7h00 không chen vào lúc chạy test | `NotificationConfigTest`, `LowStockAlertTest`; chạy với cron 10 giây thấy quét ở `scheduling-1`, email ở `task-1` |
+
+### Milestone M3 — Bài 8 (Application Properties)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: chuẩn hóa `application.yml` | Mở `health`, `info` ở cấu hình chung; chi tiết `health` và nội dung `info` chỉ có ở `dev` | Chấp nhận | Đề yêu cầu mở ở mọi profile, vẫn không lộ thông tin DB | `ActuatorDefaultTest`; chạy với `--server.port=9090` thấy `Tomcat started on port 9090` |
