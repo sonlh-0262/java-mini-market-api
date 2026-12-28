@@ -22,7 +22,7 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:mysql://db:3306/minimarket
       DB_USERNAME: minimarket_app
-    secrets: [db_password]
+    secrets: [db_password, jwt_secret]
     ports:
       - "8080:8080"
     depends_on:
@@ -34,6 +34,8 @@ secrets:
     file: ./secrets/db_password.txt
   db_root_password:
     file: ./secrets/db_root_password.txt
+  jwt_secret:
+    file: ./secrets/jwt_secret.txt
 
 volumes:
   db-data:

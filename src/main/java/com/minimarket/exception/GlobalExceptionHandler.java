@@ -20,6 +20,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -93,6 +95,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setType(ProblemTypes.PRODUCT_NOT_FOUND);
         problem.setTitle(message(new BusinessException("product.id.not-found.title")));
         return problem;
+    }
+
+    @ExceptionHandler
+    public ProblemDetail handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+        if (ex instanceof AuthenticationServiceException) {
+            return handleUnexpected(ex, request);
+        }
+        return problem(HttpStatus.UNAUTHORIZED, new BusinessException("login.failed"));
     }
 
     @ExceptionHandler

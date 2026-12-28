@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.minimarket.config.JwtConfig;
 import com.minimarket.config.SecurityConfig;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.exception.ProductNotFoundException;
@@ -44,7 +45,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @WebMvcTest(ProductController.class)
 @ActiveProfiles("test")
-@Import({ErrorMessageResolver.class, SecurityConfig.class,
+@Import({ErrorMessageResolver.class, JwtConfig.class, SecurityConfig.class,
         ProductControllerErrorTest.PageController.class})
 @ExtendWith(OutputCaptureExtension.class)
 @WithMockUser(roles = "ADMIN")

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.minimarket.config.JwtConfig;
 import com.minimarket.config.SecurityConfig;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.exception.InsufficientStockException;
@@ -27,7 +28,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(StockMovementController.class)
 @ActiveProfiles("test")
-@Import({ErrorMessageResolver.class, SecurityConfig.class})
+@Import({ErrorMessageResolver.class, JwtConfig.class, SecurityConfig.class})
 @WithMockUser(roles = "ADMIN")
 class StockMovementControllerTest {
 

@@ -41,3 +41,6 @@ minimarket:
     low-threshold: 5
   low-stock:
     threshold: ${minimarket.stock.low-threshold}
+  jwt:
+    secret: ${JWT_SECRET:${jwt_secret:}}
+    ttl: 30m

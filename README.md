@@ -16,7 +16,7 @@ M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` ch
 M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
 M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
 M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, mã loại lỗi (`type`), câu lỗi thiếu hàng theo ngôn ngữ, `POST /api/stock-movements`.
-M4 (Bài 10): đăng nhập bằng HTTP Basic, tài khoản trong bảng `app_user`, phân quyền `ADMIN`/`STAFF`.
+M4 (Bài 10): đăng nhập bằng HTTP Basic hoặc JWT, tài khoản trong bảng `app_user`, phân quyền `ADMIN`/`STAFF`.
 
 ## Cách chạy
 
@@ -40,19 +40,31 @@ Cần Docker và JDK 21. Thay `<password>`, `<root-password>` bằng mật khẩ
    docker exec -e MYSQL_PWD=<password> minimarket-mysql mysqladmin ping -h 127.0.0.1 -uminimarket_app
    ```
 
-3. Chạy ứng dụng tại `http://localhost:8080`:
+3. Tạo khóa ký JWT `<jwt-secret>` (tối thiểu 32 byte, thiếu thì ứng dụng dừng khi khởi động):
 
    ```bash
-   DB_PASSWORD=<password> ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   openssl rand -base64 48
    ```
 
    Trên PowerShell:
 
    ```powershell
-   $env:DB_PASSWORD="<password>"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+   $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
    ```
 
-Có thể ghi `DB_PASSWORD=<password>` vào file `.env` ở gốc repo (đã có trong `.gitignore`) thay cho biến môi trường.
+4. Chạy ứng dụng tại `http://localhost:8080`:
+
+   ```bash
+   DB_PASSWORD=<password> JWT_SECRET=<jwt-secret> ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
+
+   Trên PowerShell:
+
+   ```powershell
+   $env:DB_PASSWORD="<password>"; $env:JWT_SECRET="<jwt-secret>"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+   ```
+
+Có thể ghi `DB_PASSWORD=<password>` và `JWT_SECRET=<jwt-secret>`, mỗi giá trị một dòng, vào file `.env` ở gốc repo (đã có trong `.gitignore`) thay cho biến môi trường.
 
 Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đặt thêm `DB_URL` (mặc định `jdbc:mysql://localhost:3306/minimarket`) và `DB_USERNAME` (mặc định `minimarket_app`).
 
@@ -62,7 +74,7 @@ Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đ
 |---|---|---|---|
 | `dev` | MySQL trong Docker | `update` | 12 sản phẩm, 2 tài khoản |
 | `test` | H2 trong bộ nhớ | `create-drop` | Không |
-| `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | `validate`, bảng phải có sẵn | Không |
+| `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (cần thêm `JWT_SECRET`) | `validate`, bảng phải có sẵn | Không |
 
 `prod` bật kèm `prod-db` và `prod-log`, ghi log ra `logs/mini-market-api.log`, đổi đường dẫn bằng `LOG_FILE`.
 
@@ -72,24 +84,25 @@ Chạy file jar phải đặt `SPRING_PROFILES_ACTIVE`; không đặt thì ứng
 
 ```bash
 ./mvnw package
-SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:mysql://localhost:3306/minimarket DB_USERNAME=minimarket_app DB_PASSWORD=<password> java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
+SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:mysql://localhost:3306/minimarket DB_USERNAME=minimarket_app DB_PASSWORD=<password> JWT_SECRET=<jwt-secret> java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
 ```
 
 Trên PowerShell:
 
 ```powershell
-$env:SPRING_PROFILES_ACTIVE="prod"; $env:DB_URL="jdbc:mysql://localhost:3306/minimarket"; $env:DB_USERNAME="minimarket_app"; $env:DB_PASSWORD="<password>"
+$env:SPRING_PROFILES_ACTIVE="prod"; $env:DB_URL="jdbc:mysql://localhost:3306/minimarket"; $env:DB_USERNAME="minimarket_app"; $env:DB_PASSWORD="<password>"; $env:JWT_SECRET="<jwt-secret>"
 java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
 ```
 
 ### Chạy cả MySQL và API bằng Docker Compose
 
-Mật khẩu nằm trong `secrets/`, thư mục này không được commit.
+Mật khẩu và khóa JWT nằm trong `secrets/`, thư mục này không được commit.
 
 ```bash
 mkdir -p secrets
 printf '<password>' > secrets/db_password.txt
 printf '<root-password>' > secrets/db_root_password.txt
+printf '<jwt-secret>' > secrets/jwt_secret.txt
 ./mvnw package
 docker compose up -d --build
 ```
@@ -100,6 +113,7 @@ Trên PowerShell, tạo file bằng:
 New-Item -ItemType Directory -Force secrets
 Set-Content -NoNewline -Encoding ascii secrets/db_password.txt '<password>'
 Set-Content -NoNewline -Encoding ascii secrets/db_root_password.txt '<root-password>'
+Set-Content -NoNewline -Encoding ascii secrets/jwt_secret.txt '<jwt-secret>'
 ```
 
 API chạy profile `prod`, bảng được tạo từ [db/schema.sql](db/schema.sql) khi volume còn trống. Đổi entity thì sửa cả file này; với volume đã có, tự chạy `alter table` tương ứng, hoặc `docker compose down -v` nếu **bỏ được toàn bộ dữ liệu**.
@@ -144,7 +158,7 @@ Cảnh báo tồn thấp có hai công tắc riêng, dùng chung ngưỡng `mini
 
 Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket.stock.scan-cron`. Chạy nhiều instance chung CSDL thì mỗi lượt chỉ một instance quét, nhờ khóa trong bảng `shedlock`. Khóa được giữ ít nhất 5 phút, nên lịch dày hơn 5 phút sẽ bị bỏ lượt.
 
-Đổi VAT và ngưỡng tồn kho không cần build lại:
+Đổi VAT, ngưỡng tồn kho và thời hạn token không cần build lại:
 
 | Key | Mặc định | Biến môi trường |
 |---|---|---|
@@ -152,10 +166,11 @@ Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket
 | `minimarket.vat.crockery` | 0.10 | `MINIMARKET_VAT_CROCKERY` |
 | `minimarket.vat.electronics` | 0.10 | `MINIMARKET_VAT_ELECTRONICS` |
 | `minimarket.stock.low-threshold` | 5 | `MINIMARKET_STOCK_LOWTHRESHOLD` |
+| `minimarket.jwt.ttl` | 30m | `MINIMARKET_JWT_TTL` |
 
-VAT phải từ 0 đến 1, ngưỡng phải từ 0; giá trị sai làm ứng dụng dừng khi khởi động.
+VAT phải từ 0 đến 1, ngưỡng phải từ 0, thời hạn token từ 1 giây và phải ghi đơn vị (`1m`, `30m`); giá trị sai làm ứng dụng dừng khi khởi động.
 
-Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Hai tài khoản `admin`/`Admin@123` (`ADMIN`) và `staff`/`Staff@123` (`STAFF`) cũng được tạo nếu chưa có, chỉ dùng cho `dev`. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 3. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
+Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Hai tài khoản `admin`/`Admin@123` (`ADMIN`) và `staff`/`Staff@123` (`STAFF`) cũng được tạo nếu chưa có, chỉ dùng cho `dev`. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 4. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
 
 ```bash
 docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "drop database if exists minimarket; create database minimarket character set utf8mb4 collate utf8mb4_0900_ai_ci"
@@ -184,9 +199,15 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `POST /api/stock-movements` | 200, tồn trước và sau | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
 | `GET /api/reports/vat` | 200, tiền VAT của hàng tồn: `byType` theo loại, `total` | |
 | `GET /api/orders/{id}` | 200, `id` và `createdBy` | 403 đơn của người khác, 404 |
+| `POST /api/auth/login` | 200, `accessToken`, `tokenType`, `expiresIn` (giây) | 400, 401 sai tài khoản, 415 |
 | `GET /api/me` | 200, `username` và `authorities` của người đang đăng nhập | |
 
-Mọi request phải gửi tài khoản bằng HTTP Basic, ví dụ `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm `WWW-Authenticate: Basic`, sai quyền trả 403.
+Mỗi request đăng nhập bằng một trong hai cách, sai quyền trả 403:
+
+- **HTTP Basic:** `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm `WWW-Authenticate: Basic`.
+- **JWT:** gửi `{"username":"staff","password":"Staff@123"}` tới `POST /api/auth/login`, rồi gửi `Authorization: Bearer <accessToken>`. Token sai hoặc hết hạn trả 401 kèm `WWW-Authenticate: Bearer error="invalid_token"`. Không gửi token cũ khi gọi `/api/auth/login`: token hỏng bị từ chối trước khi kiểm mật khẩu.
+
+Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản chỉ có tác dụng khi token hết hạn. Đổi `JWT_SECRET` làm mọi token đang dùng mất hiệu lực.
 
 | Request | Không đăng nhập | STAFF | ADMIN |
 |---|---|---|---|
@@ -195,7 +216,7 @@ Mọi request phải gửi tài khoản bằng HTTP Basic, ví dụ `curl -u adm
 | `/api/stock-movements` | 401 | Có | Có |
 | `GET /api/orders/{id}` | 401 | Chỉ đơn mình tạo | Có |
 | `/api/reports/**`, `/actuator/info` | 401 | 403 | Có |
-| `/actuator/health` | Có | Có | Có |
+| `/actuator/health`, `POST /api/auth/login` | Có | Có | Có |
 | URL hoặc phương thức không có trong bảng (kể cả `HEAD`) | 401 | 403 | 403 |
 
 - 401 và 403 do phân quyền theo URL có body JSON mặc định của Spring Boot (`status`, `error`, `path`), không phải `ProblemDetail`. 403 do service từ chối (đơn của người khác, `GET /api/reports/vat`) là `ProblemDetail`.
@@ -330,3 +351,7 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 3: CORS | Nguồn đọc từ cấu hình; thêm `If-Match`, `If-None-Match`, cho đọc `ETag`, `Location` | Chấp nhận có chỉnh | Mẫu của slide thiếu các header này nên frontend không `PUT` được sản phẩm | `SecurityApiTest`: `preflightFromAdminFrontendIsAllowedWithoutLogin`, `frontendCanReadEtag` |
 | Tự review Bài 10: DB lỗi lúc đăng nhập | `AuthenticationServiceException` được ném tiếp, trả 500 và ghi log ERROR; chỉ sai tài khoản mới trả 401 | Chấp nhận | Trước đó mất kết nối DB cũng trả 401, client tưởng sai mật khẩu | `LoginOutageTest` |
 | Tự review Bài 10: `Accept` không hỗ trợ | Khai `produces` JSON cho `POST`, `PUT` | Chấp nhận | Trước đó dữ liệu đã ghi rồi mới trả 406, client gửi lại sẽ trừ kho hai lần | `unsupportedAcceptIsRejectedBeforeStockChanges`, `unsupportedAcceptIsRejectedBeforeWriting` |
+| Bài 4: thay HTTP Basic bằng JWT | Giữ HTTP Basic, thêm Bearer trong cùng `SecurityFilterChain` | Chấp nhận có chỉnh | Đề ghi "thay", nhưng yêu cầu A2 là thêm JWT mà không phá HTTP Basic | `JwtApiTest`, `SecurityApiTest` |
+| Bài 4: token hết hạn | `JwtTimestampValidator(Duration.ZERO)` | Chấp nhận có chỉnh | Mặc định cho lệch 60 giây nên token 1 phút dùng được gần 2 phút | `JwtApiTest.tokenIsRejectedRightAfterExpiry` |
+| Bài 4: claim `roles` | Chỉ lấy quyền có tiền tố `ROLE_` | Chấp nhận có chỉnh | Security 7 thêm `FACTOR_PASSWORD`; mẫu của slide đưa cả giá trị này vào token | `JwtApiTest.loginReturnsTokenWithRoleAndExpiry` |
+| Bài 4: `JWT_SECRET` | Thiếu hoặc ngắn hơn 32 byte thì dừng khi khởi động, câu lỗi không in khóa | Chấp nhận | Không có khóa mặc định trong repo; khóa ngắn chỉ lộ lỗi lúc đăng nhập | `JwtPropertiesTest` |

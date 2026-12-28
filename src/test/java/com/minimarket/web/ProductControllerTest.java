@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.minimarket.config.JwtConfig;
 import com.minimarket.config.SecurityConfig;
 import com.minimarket.dto.ProductResponse;
 import com.minimarket.entity.ProductType;
@@ -30,7 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(ProductController.class)
 @ActiveProfiles("test")
-@Import({ErrorMessageResolver.class, SecurityConfig.class})
+@Import({ErrorMessageResolver.class, JwtConfig.class, SecurityConfig.class})
 @WithMockUser(roles = "ADMIN")
 class ProductControllerTest {
 
