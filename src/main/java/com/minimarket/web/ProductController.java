@@ -58,7 +58,7 @@ public class ProductController {
         ProductResponse created = productService.create(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(created.id()).toUri();
-        return ResponseEntity.created(location).eTag(etag(created.version())).body(created);
+        return ResponseEntity.created(location).eTag(etag(created)).body(created);
     }
 
     @PutMapping("/{id}")
@@ -81,18 +81,18 @@ public class ProductController {
     }
 
     private long matchedVersion(Long id, ServletWebRequest webRequest) {
-        long version = productService.findById(id).version();
-        if (webRequest.checkNotModified(etag(version))) {
+        ProductResponse current = productService.findById(id);
+        if (webRequest.checkNotModified(etag(current))) {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "product.version.stale");
         }
-        return version;
+        return current.version();
     }
 
     private static ResponseEntity<ProductResponse> okWithEtag(ProductResponse product) {
-        return ResponseEntity.ok().eTag(etag(product.version())).body(product);
+        return ResponseEntity.ok().eTag(etag(product)).body(product);
     }
 
-    private static String etag(long version) {
-        return "\"" + version + "\"";
+    private static String etag(ProductResponse product) {
+        return "\"%d-%s\"".formatted(product.version(), product.vatRate().toPlainString());
     }
 }

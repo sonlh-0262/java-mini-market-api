@@ -31,5 +31,10 @@ logging:
 minimarket:
   notification:
     email-enabled: false
-  low-stock:
-    threshold: 5
+  vat:
+    food: 0.05
+    crockery: 0.10
+    electronics: 0.10
+  stock:
+    low-threshold: 5
+    expiry-warning-days: 3

@@ -108,14 +108,12 @@ class JpaMappingTest {
     }
 
     @Test
-    void subclassesReportTypeAndVat() {
+    void subclassesReportType() {
         Product milk = productRepository.findByCodeIgnoreCase("TP001").orElseThrow();
         Product cooker = productRepository.findByCodeIgnoreCase("DM001").orElseThrow();
 
         assertEquals(ProductType.FOOD, milk.getType());
-        assertEquals(0, new BigDecimal("19200").compareTo(milk.vatAmount()));
         assertEquals(ProductType.ELECTRONICS, cooker.getType());
-        assertEquals(0, new BigDecimal("258000").compareTo(cooker.vatAmount()));
     }
 
     @Test

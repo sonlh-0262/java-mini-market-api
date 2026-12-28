@@ -22,7 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties = {"minimarket.low-stock.enabled=true", "minimarket.low-stock.threshold=10"})
+@SpringBootTest(properties = {"minimarket.low-stock.enabled=true", "minimarket.stock.low-threshold=10"})
 @ActiveProfiles("test")
 class QuantityChangeAlertTest {
 

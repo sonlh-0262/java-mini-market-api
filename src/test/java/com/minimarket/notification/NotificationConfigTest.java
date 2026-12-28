@@ -1,4 +1,4 @@
-package com.minimarket.config;
+package com.minimarket.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;

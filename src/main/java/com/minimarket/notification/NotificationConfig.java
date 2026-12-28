@@ -1,4 +1,4 @@
-package com.minimarket.config;
+package com.minimarket.notification;
 
 import com.minimarket.service.EmailStockAlertNotifier;
 import com.minimarket.service.LogStockAlertNotifier;

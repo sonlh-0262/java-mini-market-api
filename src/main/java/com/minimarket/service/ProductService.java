@@ -1,5 +1,6 @@
 package com.minimarket.service;
 
+import com.minimarket.config.VatProperties;
 import com.minimarket.dto.ProductFilter;
 import com.minimarket.dto.ProductListItem;
 import com.minimarket.dto.ProductRequest;
@@ -45,16 +46,18 @@ public class ProductService {
     private final SupplierRepository supplierRepository;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final VatProperties vat;
 
     public ProductService(ProductRepository productRepository, FoodRepository foodRepository,
                           CategoryRepository categoryRepository, SupplierRepository supplierRepository,
-                          ApplicationEventPublisher events, Clock clock) {
+                          ApplicationEventPublisher events, Clock clock, VatProperties vat) {
         this.productRepository = productRepository;
         this.foodRepository = foodRepository;
         this.categoryRepository = categoryRepository;
         this.supplierRepository = supplierRepository;
         this.events = events;
         this.clock = clock;
+        this.vat = vat;
     }
 
     public List<Product> findAll() {
@@ -74,7 +77,7 @@ public class ProductService {
                 ? productRepository.findByNameContainingIgnoreCaseOrCodeContainingIgnoreCase(
                         keyword, keyword, safePageable)
                 : productRepository.searchByType(entityClass(filter.type()), keyword, safePageable);
-        return products.map(ProductResponse::from);
+        return products.map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -82,12 +85,17 @@ public class ProductService {
         if (!categoryRepository.existsById(categoryId)) {
             throw new NotFoundException("category.not-found", categoryId.toString());
         }
-        return productRepository.findByCategoryId(categoryId, safePageable(pageable)).map(ProductResponse::from);
+        return productRepository.findByCategoryId(categoryId, safePageable(pageable)).map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> findByQuantityLessThan(int threshold, Pageable pageable) {
+        return productRepository.findByQuantityLessThan(threshold, safePageable(pageable)).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
     public ProductResponse findById(Long id) {
-        return ProductResponse.from(getById(id));
+        return toResponse(getById(id));
     }
 
     @Transactional
@@ -105,7 +113,7 @@ public class ProductService {
             case ELECTRONICS -> new Electronics(code, request.name(), request.quantity(), request.price(), category,
                     request.warrantyMonths(), request.powerKw());
         };
-        return ProductResponse.from(productRepository.save(product));
+        return toResponse(productRepository.save(product));
     }
 
     @Transactional
@@ -134,7 +142,7 @@ public class ProductService {
         if (saved.getQuantity() != previousQuantity) {
             events.publishEvent(new QuantityChangedEvent(saved.getCode(), saved.getQuantity()));
         }
-        return ProductResponse.from(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -185,6 +193,10 @@ public class ProductService {
         }
         BigDecimal factor = BigDecimal.ONE.add(BigDecimal.valueOf(percent, 2));
         return productRepository.increasePrice(categoryId, factor);
+    }
+
+    private ProductResponse toResponse(Product product) {
+        return ProductResponse.from(product, vat.rateFor(product.getType()));
     }
 
     private Product getById(Long id) {

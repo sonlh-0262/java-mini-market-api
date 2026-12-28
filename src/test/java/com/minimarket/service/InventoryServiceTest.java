@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.autoconfigure.LowStockProperties;
+import com.minimarket.config.StockProperties;
 import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Food;
@@ -13,6 +13,7 @@ import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,8 +42,8 @@ class InventoryServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new InventoryService(repo, productService, events::add, new LowStockProperties(false, 5),
-                product -> { });
+        service = new InventoryService(repo, productService, events::add,
+                new StockProperties(5, 3, Duration.ofMinutes(10)), product -> { });
         Category food = categoryRepository.save(new Category("Thực phẩm"));
         repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
     }

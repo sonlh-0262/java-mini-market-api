@@ -1,0 +1,92 @@
+package com.minimarket.web;
+
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.minimarket.entity.Product;
+import com.minimarket.fixtures.M3RestFixture;
+import com.minimarket.repository.ProductRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class ReportApiTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private M3RestFixture fixture;
+
+    @Autowired
+    private ProductRepository products;
+
+    @BeforeEach
+    void setUp() {
+        fixture.load();
+    }
+
+    @AfterEach
+    void tearDown() {
+        fixture.clear();
+    }
+
+    @Test
+    void lowStockReturnsOnlyProductsBelowThreshold() throws Exception {
+        setQuantity("TP001", 5);
+
+        mvc.perform(get("/api/reports/low-stock"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].code", contains("DM001")))
+                .andExpect(jsonPath("$.content[0].quantity").value(2))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+    }
+
+    @Test
+    void lowStockIsSortedByQuantityAndPaged() throws Exception {
+        setQuantity("TP001", 0);
+
+        mvc.perform(get("/api/reports/low-stock?size=1"))
+                .andExpect(jsonPath("$.content[*].code", contains("TP001")))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+        mvc.perform(get("/api/reports/low-stock?size=1000"))
+                .andExpect(jsonPath("$.content[*].code", contains("TP001", "DM001")))
+                .andExpect(jsonPath("$.page.size").value(100));
+    }
+
+    @Test
+    void lowStockWithoutMatchReturnsEmptyArray() throws Exception {
+        setQuantity("DM001", 50);
+
+        mvc.perform(get("/api/reports/low-stock"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", empty()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"page=-1", "page=abc", "size=0", "sort=abc,asc"})
+    void invalidPageOrSortReturns400(String query) throws Exception {
+        mvc.perform(get("/api/reports/low-stock?" + query))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    private void setQuantity(String code, int quantity) {
+        Product product = products.findByCode(code).orElseThrow();
+        product.setQuantity(quantity);
+        products.save(product);
+    }
+}

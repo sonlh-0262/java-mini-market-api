@@ -2,6 +2,7 @@ package com.minimarket.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.minimarket.config.StockProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -20,7 +21,7 @@ class LowStockAutoConfigurationTest {
     void defaultNotifierIsCreatedWhenEnabled() {
         runner.withPropertyValues("minimarket.low-stock.enabled=true").run(context -> {
             assertThat(context).hasSingleBean(LogLowStockNotifier.class);
-            assertThat(context.getBean(LowStockProperties.class).threshold()).isEqualTo(5);
+            assertThat(context.getBean(StockProperties.class).lowThreshold()).isEqualTo(5);
         });
     }
 
@@ -35,7 +36,7 @@ class LowStockAutoConfigurationTest {
 
     @Test
     void negativeThresholdStopsStartup() {
-        runner.withPropertyValues("minimarket.low-stock.enabled=true", "minimarket.low-stock.threshold=-1")
+        runner.withPropertyValues("minimarket.low-stock.enabled=true", "minimarket.stock.low-threshold=-1")
                 .run(context -> assertThat(context).hasFailed());
     }
 }

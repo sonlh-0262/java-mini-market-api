@@ -56,6 +56,17 @@ Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` và `/actu
 
 Cảnh báo tồn thấp mặc định ghi log; đặt `minimarket.notification.email-enabled=true` để dùng kênh email (hiện chỉ ghi log `[EMAIL]`). Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket.stock.scan-cron`. Chạy nhiều node thì mỗi node tự quét nên cảnh báo bị lặp.
 
+Đổi VAT và ngưỡng tồn kho không cần build lại:
+
+| Key | Mặc định | Biến môi trường |
+|---|---|---|
+| `minimarket.vat.food` | 0.05 | `MINIMARKET_VAT_FOOD` |
+| `minimarket.vat.crockery` | 0.10 | `MINIMARKET_VAT_CROCKERY` |
+| `minimarket.vat.electronics` | 0.10 | `MINIMARKET_VAT_ELECTRONICS` |
+| `minimarket.stock.low-threshold` | 5 | `MINIMARKET_STOCK_LOWTHRESHOLD` |
+
+VAT phải từ 0 đến 1, ngưỡng phải từ 0; giá trị sai làm ứng dụng dừng khi khởi động.
+
 Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 3. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
 
 ```bash
@@ -81,9 +92,12 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `PUT /api/products/{id}` | 200 + `ETag` mới | 400, 404, 409 đổi mã hoặc đổi loại, 412 `If-Match` đã cũ, 415, 428 thiếu `If-Match` |
 | `DELETE /api/products/{id}` | 204 | 404, 409 đang được tham chiếu, 412 `If-Match` đã cũ |
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
+| `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
 
 - `page` từ 0; `size` mặc định 20, từ 1, lớn hơn 100 thì lấy 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
+- `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
+- `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
 - Lỗi trả `application/problem+json`.
 
 ## Hợp tác với AI
@@ -117,7 +131,7 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Test không phụ thuộc MySQL | `TestDataLabConfig`: H2 mặc định, có `TEST_DB_URL` thì dùng MySQL test | Chấp nhận có chỉnh | `create-drop` làm context này xóa bảng của context khác dùng chung DB, nên MySQL dùng `create` | 84/84 pass trên H2 và trên MySQL |
 | Loại `DataLabConfig` khỏi scan của `AppConfig` | `excludeFilters`, truyền config dữ liệu tường minh | Chấp nhận | Ghi đè bean theo thứ tự quét không ổn định, test AOP nối nhầm MySQL | `AspectBehaviorTest`, `AuditAspectTest` pass |
 | So sánh chiến lược kế thừa | Giữ `SINGLE_TABLE`, thử `JOINED` trên DB phụ | Chấp nhận | Không ảnh hưởng DB chính | `JOINED` sinh bảng con và `left join`; quay lại thì DB chính vẫn 12 sản phẩm |
-| `vatRate()`/`vatAmount()` | Hằng số trong lớp con theo slide | Chấp nhận tạm | Rule yêu cầu đọc từ cấu hình (Bài 8), làm tròn (Q1) chưa chốt | `subclassesReportTypeAndVat` |
+| `vatRate()`/`vatAmount()` | Hằng số trong lớp con theo slide | Chấp nhận tạm, Bài 8 thay bằng `VatProperties` | Rule yêu cầu đọc từ cấu hình (Bài 8), làm tròn (Q1) chưa chốt | `ReportServiceTest` |
 | Quan hệ Category/Supplier/Product | `@ManyToOne(LAZY)`, `mappedBy`, `@ManyToMany`, `addProduct` | Chấp nhận | Phía sở hữu là `Product.category` | `JpaMappingTest`; xóa danh mục còn hàng ném `DataIntegrityViolationException`, vẫn 12 sản phẩm |
 | `@Query`, native, `@Modifying` | `search`, `findLowStockNative` (có `countQuery`), `increasePrice` (`clearAutomatically`) | Chấp nhận | Đọc lại giá không dính cache cũ | `increasePrice` trả 3 dòng, giá +10%, log một câu `update` |
 | Chặn giá ≤ 0 khi tăng hàng loạt | AI tự phát hiện khi review: `percent <= -100` | Chấp nhận | Bulk update bỏ qua kiểm tra trong entity | `increasePriceRejectsNonPositiveResultingPrice` |
@@ -162,3 +176,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
 |---|---|---|---|---|
 | Bài 1: chuẩn hóa `application.yml` | Mở `health`, `info` ở cấu hình chung; chi tiết `health` và nội dung `info` chỉ có ở `dev` | Chấp nhận | Đề yêu cầu mở ở mọi profile, vẫn không lộ thông tin DB | `ActuatorDefaultTest`; chạy với `--server.port=9090` thấy `Tomcat started on port 9090` |
+| Bài 2: gom VAT và ngưỡng tồn kho | `VatProperties`, `StockProperties` trong `config`; xóa `vatRate()`, `vatAmount()` khỏi entity và bỏ `LowStockProperties` | Chấp nhận có chỉnh | Mỗi giá trị chỉ có một key. Chuyển `NotificationConfig` sang package `notification` để `config` và `service` không phụ thuộc vòng | `ReportServiceTest`, `QuantityChangeAlertTest` đổi giá trị rồi kiểm mọi nơi dùng; `MINIMARKET_VAT_FOOD=1.5` thì ứng dụng dừng |
+| Bài 2: `GET /api/reports/low-stock` | Phân trang, tối đa 100, xếp theo tồn tăng dần | Chấp nhận | Cùng quy tắc với các endpoint danh sách khác | `ReportApiTest` |
