@@ -43,8 +43,15 @@ class ActuatorDevTest {
                 .andExpect(jsonPath("$.app.version").value(matchesPattern("\\d+\\.\\d+\\.\\d+.*")));
     }
 
+    @Test
+    void envMasksPassword() throws Exception {
+        mvc.perform(get("/actuator/env/spring.datasource.password"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.property.value").value("******"));
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"beans", "conditions", "mappings", "env"})
+    @ValueSource(strings = {"beans", "conditions", "mappings"})
     void internalEndpointsAreNotExposed(String endpoint) throws Exception {
         mvc.perform(get("/actuator/{endpoint}", endpoint))
                 .andExpect(status().isNotFound());

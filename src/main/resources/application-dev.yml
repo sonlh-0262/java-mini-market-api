@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/minimarket}
     username: ${DB_USERNAME:minimarket_app}
@@ -11,6 +13,10 @@ logging:
   level:
     com.minimarket: DEBUG
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,env
   endpoint:
     health:
       show-details: always

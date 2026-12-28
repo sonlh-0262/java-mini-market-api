@@ -50,6 +50,8 @@ Cần Docker và JDK 21. Thay `<password>`, `<root-password>` bằng mật khẩ
    $env:DB_PASSWORD="<password>"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
    ```
 
+Có thể ghi `DB_PASSWORD=<password>` vào file `.env` ở gốc repo (đã có trong `.gitignore`) thay cho biến môi trường.
+
 Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đặt thêm `DB_URL` (mặc định `jdbc:mysql://localhost:3306/minimarket`) và `DB_USERNAME` (mặc định `minimarket_app`).
 
 ### Profile
@@ -72,6 +74,35 @@ Trên PowerShell:
 ```powershell
 $env:SPRING_PROFILES_ACTIVE="prod"; $env:DB_URL="jdbc:mysql://localhost:3306/minimarket"; $env:DB_USERNAME="minimarket_app"; $env:DB_PASSWORD="<password>"
 java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
+```
+
+### Chạy cả MySQL và API bằng Docker Compose
+
+Mật khẩu nằm trong `secrets/`, thư mục này không được commit.
+
+```bash
+mkdir -p secrets
+printf '<password>' > secrets/db_password.txt
+printf '<root-password>' > secrets/db_root_password.txt
+./mvnw package
+docker compose up -d --build
+```
+
+Trên PowerShell, tạo file bằng:
+
+```powershell
+New-Item -ItemType Directory -Force secrets
+Set-Content -NoNewline -Encoding ascii secrets/db_password.txt '<password>'
+Set-Content -NoNewline -Encoding ascii secrets/db_root_password.txt '<root-password>'
+```
+
+API chạy profile `prod`, bảng được tạo từ [db/schema.sql](db/schema.sql) khi volume còn trống. Đổi entity thì sửa cả file này; với volume đã có, tự chạy `alter table` tương ứng, hoặc `docker compose down -v` nếu **bỏ được toàn bộ dữ liệu**.
+
+Đổi mật khẩu: chạy lệnh sau, ghi mật khẩu mới vào `secrets/db_password.txt` rồi tạo lại container API.
+
+```bash
+docker compose exec -e MYSQL_PWD=<password> db mysql -uminimarket_app -e "alter user user() identified by '<new-password>'"
+docker compose up -d --force-recreate --no-deps api
 ```
 
 Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` và `/actuator/info`.
@@ -203,3 +234,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 3: tách profile `dev`, `test`, `prod` | `spring.profiles.default: dev`; `prod` lấy thông tin kết nối từ biến môi trường, `ddl-auto: validate` | Chấp nhận có chỉnh | Test trên MySQL dùng `TEST_DB_DDL_AUTO=create`: `create-drop` làm context đóng trước xóa bảng của context khác | `ProfileConfigTest`; chạy không tham số và chạy với `SPRING_PROFILES_ACTIVE=prod` |
 | Bài 3: `DevDataSeeder` | Đề nêu nạp khi bảng rỗng | Chấp nhận có chỉnh | Nạp theo mã còn thiếu: bảng rỗng vẫn ra đủ 3 mặt hàng, xóa `TP001` rồi khởi động lại thì có lại. Thay cho `SampleDataLoader` để chỉ có một cơ chế seed | `DevDataSeederTest` |
 | Bài 3: log khi chạy không tham số | Đề nêu log `The following 1 profile is active: "dev"` | Từ chối mô tả của đề, giữ `spring.profiles.default` | Boot 4.1.1 in `No active profile set, falling back to 1 default profile: "dev"`; câu của đề chỉ có khi đặt `spring.profiles.active` | Chạy cả hai cách |
+| Bài 4: chạy MySQL và API bằng Docker | `compose.yml` cấp mật khẩu qua Docker secret, `prod` đọc bằng `configtree` | Chấp nhận có chỉnh | `prod` chỉ `validate` nên cần `db/schema.sql` tạo bảng cho volume mới | Chạy từ volume trống: health `UP`; đổi mật khẩu MySQL, sửa file secret, khởi động lại thấy `HikariPool-1 - Start completed` |
+| Bài 4: mở endpoint `env` | Chỉ mở ở `dev`, giữ mặc định che giá trị | Chấp nhận | Kiểm được nguồn của cấu hình mà không lộ mật khẩu | `ActuatorDevTest.envMasksPassword`; ở `prod` trả 404 |

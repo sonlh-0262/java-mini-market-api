@@ -1,8 +1,10 @@
 spring:
+  config:
+    import: optional:configtree:/run/secrets/
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    password: ${DB_PASSWORD:${db_password}}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -11,3 +13,4 @@ logging:
   level:
     root: WARN
     com.minimarket: INFO
+    com.zaxxer.hikari: INFO

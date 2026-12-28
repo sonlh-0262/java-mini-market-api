@@ -1,0 +1,47 @@
+create table categories (
+    id bigint not null auto_increment primary key,
+    name varchar(100) not null unique,
+    description varchar(255)
+);
+
+create table suppliers (
+    id bigint not null auto_increment primary key,
+    name varchar(100) not null,
+    phone varchar(20),
+    email varchar(100)
+);
+
+create table supplier_phones (
+    supplier_id bigint not null,
+    phone varchar(20),
+    unique (supplier_id, phone),
+    foreign key (supplier_id) references suppliers (id)
+);
+
+create table supplier_categories (
+    supplier_id bigint not null,
+    category_id bigint not null,
+    primary key (supplier_id, category_id),
+    foreign key (supplier_id) references suppliers (id),
+    foreign key (category_id) references categories (id)
+);
+
+create table products (
+    id bigint not null auto_increment primary key,
+    type varchar(31) not null check (type in ('FOOD', 'CROCKERY', 'ELECTRONICS')),
+    code varchar(20) not null unique,
+    name varchar(100) not null,
+    quantity int not null,
+    price decimal(12, 2) not null,
+    category_id bigint not null,
+    version bigint not null,
+    mfg_date date,
+    exp_date date,
+    supplier_id bigint,
+    producer varchar(100),
+    import_date date,
+    warranty_months int,
+    power_kw double,
+    foreign key (category_id) references categories (id),
+    foreign key (supplier_id) references suppliers (id)
+);
