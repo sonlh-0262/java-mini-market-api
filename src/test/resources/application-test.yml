@@ -5,12 +5,13 @@ spring:
     password: ${TEST_DB_PASSWORD:}
   jpa:
     hibernate:
-      ddl-auto: create
+      ddl-auto: ${TEST_DB_DDL_AUTO:create-drop}
     properties:
       hibernate.generate_statistics: true
 logging:
   level:
     root: warn
+    com.minimarket: warn
 minimarket:
   stock:
     scan-cron: "-"

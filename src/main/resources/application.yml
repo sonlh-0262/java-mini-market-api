@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: mini-market-api
+  profiles:
+    default: dev
   lifecycle:
     timeout-per-shutdown-phase: 20s
   messages:

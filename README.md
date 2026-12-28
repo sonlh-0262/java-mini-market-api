@@ -52,6 +52,28 @@ Cần Docker và JDK 21. Thay `<password>`, `<root-password>` bằng mật khẩ
 
 Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đặt thêm `DB_URL` (mặc định `jdbc:mysql://localhost:3306/minimarket`) và `DB_USERNAME` (mặc định `minimarket_app`).
 
+### Profile
+
+| Profile | Cơ sở dữ liệu | Schema | Dữ liệu mẫu |
+|---|---|---|---|
+| `dev` (mặc định) | MySQL trong Docker | `update` | 3 sản phẩm |
+| `test` | H2 trong bộ nhớ | `create-drop` | Không |
+| `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | `validate`, bảng phải có sẵn | Không |
+
+Production phải đặt `SPRING_PROFILES_ACTIVE=prod`; không đặt thì ứng dụng chạy `dev` và nạp dữ liệu mẫu.
+
+```bash
+./mvnw package
+SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:mysql://localhost:3306/minimarket DB_USERNAME=minimarket_app DB_PASSWORD=<password> java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
+```
+
+Trên PowerShell:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE="prod"; $env:DB_URL="jdbc:mysql://localhost:3306/minimarket"; $env:DB_USERNAME="minimarket_app"; $env:DB_PASSWORD="<password>"
+java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
+```
+
 Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` và `/actuator/info`.
 
 Cảnh báo tồn thấp mặc định ghi log; đặt `minimarket.notification.email-enabled=true` để dùng kênh email (hiện chỉ ghi log `[EMAIL]`). Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket.stock.scan-cron`. Chạy nhiều node thì mỗi node tự quét nên cảnh báo bị lặp.
@@ -67,7 +89,7 @@ Cảnh báo tồn thấp mặc định ghi log; đặt `minimarket.notification.
 
 VAT phải từ 0 đến 1, ngưỡng phải từ 0; giá trị sai làm ứng dụng dừng khi khởi động.
 
-Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 3. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
+Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 3 sản phẩm mẫu (`TP001`, `SS001`, `DM001`), mã đang có được giữ nguyên. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 3. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
 
 ```bash
 docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "drop database if exists minimarket; create database minimarket character set utf8mb4 collate utf8mb4_0900_ai_ci"
@@ -75,11 +97,11 @@ docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "
 
 Câu SQL dùng để kiểm tra dữ liệu M2 nằm ở [docs/m2-evidence/mysql-queries.sql](docs/m2-evidence/mysql-queries.sql), ảnh kết quả ở [docs/m2-evidence/images/](docs/m2-evidence/images/).
 
-Test mặc định chạy trên H2 in-memory. Để chạy cùng bộ test trên MySQL, trỏ tới một DB test riêng (Hibernate dùng `create` nên xóa và tạo lại bảng của DB đó):
+Test mặc định chạy trên H2 in-memory. Để chạy cùng bộ test trên MySQL, trỏ tới một DB test riêng (`TEST_DB_DDL_AUTO=create` nên bảng của DB đó bị xóa và tạo lại):
 
 ```bash
 docker exec -e MYSQL_PWD=<root-password> minimarket-mysql mysql -uroot -e "create database minimarket_test; grant all privileges on minimarket_test.* to 'minimarket_app'@'%'"
-TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimarket_app TEST_DB_PASSWORD=<password> ./mvnw verify
+TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimarket_app TEST_DB_PASSWORD=<password> TEST_DB_DDL_AUTO=create ./mvnw verify
 ```
 
 ## API
@@ -158,7 +180,7 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bật Actuator | Mở `health`, `info` chỉ ở profile `dev`; `beans`, `conditions`, `mappings` bật tạm bằng tham số dòng lệnh | Chấp nhận | Không để lộ thông tin nội bộ, không phải nhớ tắt trong file cấu hình | `ActuatorDevTest`, `ActuatorDefaultTest` |
 | Kiểm chứng component scan | Chuyển controller và lớp main sang package khác trên bản sao của project | Chấp nhận | Không làm hỏng code đang chạy | `GET /api/products/{id}` đổi từ 200 sang 404, health vẫn UP |
 | Cảnh báo tồn thấp khi sửa sản phẩm | `ProductService.update` phát event, gọi `LowStockNotifier.check` sau commit thay vì gọi trực tiếp | Chấp nhận | Không cảnh báo khi update bị rollback | `QuantityChangeAlertTest`; fail khi đổi sang `@EventListener` |
-| Nạp dữ liệu mẫu | Đổi `DevDataRunner` thành `SampleDataLoader`, không thêm loader thứ hai | Chấp nhận | Chỉ một cơ chế seed | `SampleDataSeederTest` |
+| Nạp dữ liệu mẫu | Đổi `DevDataRunner` thành `SampleDataLoader`, không thêm loader thứ hai | Chấp nhận, Bài 8 đổi thành `DevDataSeeder` | Chỉ một cơ chế seed | `DevDataSeederTest` |
 | Kiểm chứng tắt êm | `SlowController` chỉ có trên bản sao | Chấp nhận | Không thêm endpoint ngoài đặc tả | Ctrl+C khi request đang chạy, timeout 20s và 3s |
 
 ### Milestone M3 — Bài 7 (Annotations)
@@ -178,3 +200,6 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 1: chuẩn hóa `application.yml` | Mở `health`, `info` ở cấu hình chung; chi tiết `health` và nội dung `info` chỉ có ở `dev` | Chấp nhận | Đề yêu cầu mở ở mọi profile, vẫn không lộ thông tin DB | `ActuatorDefaultTest`; chạy với `--server.port=9090` thấy `Tomcat started on port 9090` |
 | Bài 2: gom VAT và ngưỡng tồn kho | `VatProperties`, `StockProperties` trong `config`; xóa `vatRate()`, `vatAmount()` khỏi entity và bỏ `LowStockProperties` | Chấp nhận có chỉnh | Mỗi giá trị chỉ có một key. Chuyển `NotificationConfig` sang package `notification` để `config` và `service` không phụ thuộc vòng | `ReportServiceTest`, `QuantityChangeAlertTest` đổi giá trị rồi kiểm mọi nơi dùng; `MINIMARKET_VAT_FOOD=1.5` thì ứng dụng dừng |
 | Bài 2: `GET /api/reports/low-stock` | Phân trang, tối đa 100, xếp theo tồn tăng dần | Chấp nhận | Cùng quy tắc với các endpoint danh sách khác | `ReportApiTest` |
+| Bài 3: tách profile `dev`, `test`, `prod` | `spring.profiles.default: dev`; `prod` lấy thông tin kết nối từ biến môi trường, `ddl-auto: validate` | Chấp nhận có chỉnh | Test trên MySQL dùng `TEST_DB_DDL_AUTO=create`: `create-drop` làm context đóng trước xóa bảng của context khác | `ProfileConfigTest`; chạy không tham số và chạy với `SPRING_PROFILES_ACTIVE=prod` |
+| Bài 3: `DevDataSeeder` | Đề nêu nạp khi bảng rỗng | Chấp nhận có chỉnh | Nạp theo mã còn thiếu: bảng rỗng vẫn ra đủ 3 mặt hàng, xóa `TP001` rồi khởi động lại thì có lại. Thay cho `SampleDataLoader` để chỉ có một cơ chế seed | `DevDataSeederTest` |
+| Bài 3: log khi chạy không tham số | Đề nêu log `The following 1 profile is active: "dev"` | Từ chối mô tả của đề, giữ `spring.profiles.default` | Boot 4.1.1 in `No active profile set, falling back to 1 default profile: "dev"`; câu của đề chỉ có khi đặt `spring.profiles.active` | Chạy cả hai cách |
