@@ -132,6 +132,14 @@ class ProductApiTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"Type, FOOD", "Type, event", "Q, xyz"})
+    void listIgnoresHeadersNamedLikeFilters(String header, String value) throws Exception {
+        mvc.perform(get("/api/products").header(header, value))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(3));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"xyz", "%", "_"})
     void listWithoutMatchReturnsEmptyArray(String keyword) throws Exception {
         mvc.perform(get("/api/products").param("type", "FOOD").param("q", keyword))
