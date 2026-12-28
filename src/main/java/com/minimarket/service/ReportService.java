@@ -3,9 +3,13 @@ package com.minimarket.service;
 import com.minimarket.config.StockProperties;
 import com.minimarket.config.VatProperties;
 import com.minimarket.dto.ProductResponse;
+import com.minimarket.dto.VatReport;
 import com.minimarket.entity.Product;
+import com.minimarket.entity.ProductType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.EnumMap;
+import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +41,15 @@ public class ReportService {
         return product.getPrice().multiply(BigDecimal.valueOf(product.getQuantity()))
                 .multiply(vat.rateFor(product.getType()))
                 .setScale(0, RoundingMode.HALF_UP);
+    }
+
+    public VatReport vatReport() {
+        Map<ProductType, BigDecimal> byType = new EnumMap<>(ProductType.class);
+        for (ProductType type : ProductType.values()) {
+            byType.put(type, BigDecimal.ZERO);
+        }
+        productService.findAll().forEach(product -> byType.merge(product.getType(), vatOf(product), BigDecimal::add));
+        return new VatReport(byType, byType.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
     public Page<ProductResponse> lowStock(Pageable pageable) {

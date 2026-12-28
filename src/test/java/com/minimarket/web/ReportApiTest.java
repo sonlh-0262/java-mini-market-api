@@ -47,6 +47,27 @@ class ReportApiTest {
     }
 
     @Test
+    void vatIsTotalledByType() throws Exception {
+        mvc.perform(get("/api/reports/vat"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.byType.FOOD").value(19200))
+                .andExpect(jsonPath("$.byType.CROCKERY").value(270000))
+                .andExpect(jsonPath("$.byType.ELECTRONICS").value(258000))
+                .andExpect(jsonPath("$.total").value(547200));
+    }
+
+    @Test
+    void vatWithoutProductsIsZeroForEveryType() throws Exception {
+        products.deleteAllInBatch();
+
+        mvc.perform(get("/api/reports/vat"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.byType.length()").value(3))
+                .andExpect(jsonPath("$.byType.FOOD").value(0))
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
     void lowStockReturnsOnlyProductsBelowThreshold() throws Exception {
         setQuantity("TP001", 5);
 

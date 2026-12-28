@@ -589,9 +589,9 @@ class ProductApiTest {
 
     @Test
     void unknownUrlReturns404Problem() throws Exception {
-        assertProblem(mvc.perform(get("/api/khong-ton-tai")), 404)
+        assertProblem(mvc.perform(get("/api/products/1/khong-ton-tai")), 404)
                 .andExpect(jsonPath("$.detail").value("Không tìm thấy đường dẫn này"))
-                .andExpect(jsonPath("$.instance").value("/api/khong-ton-tai"));
+                .andExpect(jsonPath("$.instance").value("/api/products/1/khong-ton-tai"));
     }
 
     @Test

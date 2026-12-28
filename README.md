@@ -133,7 +133,7 @@ insert into app_user (username, password, role, enabled) values ('admin', '<hash
 
 DB `prod` tạo trước Bài 10 thì ứng dụng dừng vì thiếu bảng `app_user`: chạy câu `create table app_user` trong [db/schema.sql](db/schema.sql) một lần.
 
-Kiểm tra ứng dụng: `curl -u admin:Admin@123 http://localhost:8080/actuator/health`.
+Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` (không cần đăng nhập); `/actuator/info` cần tài khoản `ADMIN`.
 
 Cảnh báo tồn thấp có hai công tắc riêng, dùng chung ngưỡng `minimarket.stock.low-threshold`:
 
@@ -182,16 +182,29 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
 | `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
 | `POST /api/stock-movements` | 200, tồn trước và sau | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
+| `GET /api/reports/vat` | 200, tiền VAT của hàng tồn: `byType` theo loại, `total` | |
 | `GET /api/me` | 200, `username` và `authorities` của người đang đăng nhập | |
 
-Mọi request phải gửi tài khoản bằng HTTP Basic, ví dụ `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm `WWW-Authenticate: Basic`.
+Mọi request phải gửi tài khoản bằng HTTP Basic, ví dụ `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm `WWW-Authenticate: Basic`, sai quyền trả 403.
+
+| Request | Không đăng nhập | STAFF | ADMIN |
+|---|---|---|---|
+| `GET /api/products/**`, `GET /api/categories/**` | 401 | Có | Có |
+| `POST`, `PUT`, `DELETE /api/products/**` | 401 | 403 | Có |
+| `/api/stock-movements` | 401 | Có | Có |
+| `/api/reports/**`, `/actuator/info` | 401 | 403 | Có |
+| `/actuator/health` | Có | Có | Có |
+| URL không có trong bảng | 401 | 403 | 403 |
+
+- 401 và 403 do phân quyền theo URL có body JSON mặc định của Spring Boot (`status`, `error`, `path`), không phải `ProblemDetail`.
+- API không tạo session và tắt CSRF. Trình duyệt vẫn có thể tự gửi lại tài khoản Basic đã nhập, nhưng trang khác nguồn không ghi được dữ liệu: `PUT`, `DELETE` và `POST` với `Content-Type: application/json` phải qua preflight CORS, còn `POST` từ form HTML bị trả 415. Endpoint `POST` mới phải nhận body JSON để giữ được điều này.
 
 - `page` từ 0; `size` mặc định 20, từ 1 đến 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
 - `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
-- Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
-- Mọi lỗi có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
+- Lỗi từ controller trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
+- Mọi lỗi này có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
 - Lỗi thiếu hàng và lỗi không tìm thấy sản phẩm theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
 - `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu nhập, xuất chưa được lưu, sẽ thêm ở Bài 11 cùng transaction với tồn kho.
 
@@ -305,3 +318,6 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 |---|---|---|---|---|
 | Bài 1: tài khoản mẫu | Thêm vào `DevDataSeeder`, tạo theo từng `username` còn thiếu | Chấp nhận có chỉnh | Đề nêu một `CommandLineRunner` riêng; repo chỉ giữ một cơ chế seed. Kiểm từng tài khoản nên bảng đã có `admin` vẫn được bổ sung `staff` | `DevDataSeederTest.seedAddsMissingUsersAndKeepsChangedPassword` |
 | Bài 1: `GET /api/me` | Trả DTO `CurrentUserResponse` thay cho `Map` chứa `GrantedAuthority` | Chấp nhận | Không lộ cấu trúc của Spring Security. Security 7 thêm `FACTOR_PASSWORD` vào `authorities` khi đăng nhập bằng mật khẩu | `SecurityApiTest` |
+| Bài 2: URL ngoài ma trận | `anyRequest().denyAll()`; riêng `/actuator/**` cho `ADMIN` | Chấp nhận có chỉnh | Cấu hình mẫu chặn luôn `/actuator/info` đang dùng. Không khai `/api/suppliers`, `/api/users` vì chưa có endpoint | `SecurityApiTest.roleMatrix` |
+| Bài 2: `GET /api/reports/vat` | `ReportService.vatReport` cộng `vatOf` của từng sản phẩm theo loại | Chấp nhận có chỉnh | Đề đặt trong `InventoryService`; phép tính và làm tròn VAT đã nằm ở `ReportService` | `ReportApiTest.vatIsTotalledByType` |
+| Bài 2: tắt CSRF | Tắt cho API, ghi lý do ở mục API | Chấp nhận | `STATELESS` không đủ để bỏ CSRF vì trình duyệt nhớ tài khoản Basic; phần chặn là preflight CORS và 415 | `ProductApiTest.wrongContentTypeReturns415` |

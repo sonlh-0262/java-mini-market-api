@@ -590,7 +590,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/api/khong-ton-tai"
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}/khong-ton-tai"
       },
       "event": [
         {
@@ -633,6 +633,191 @@
           }
         }
       ]
+    },
+    {
+      "name": "Tài khoản đang đăng nhập",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"ROLE_ADMIN\", () => pm.expect(pm.response.json().authorities).to.include(\"ROLE_ADMIN\"));",
+              "pm.test(\"Không tạo session\", () => pm.expect(pm.response.headers.has(\"Set-Cookie\")).to.be.false);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Không đăng nhập",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"WWW-Authenticate\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "STAFF xem hàng",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{staffUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{staffPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "STAFF xóa hàng",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{staffUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{staffPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "STAFF xem báo cáo VAT",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{staffUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{staffPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/vat"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADMIN xem báo cáo VAT",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/vat"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Đủ 3 loại hàng\", () => pm.expect(Object.keys(pm.response.json().byType)).to.have.lengthOf(3));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "URL ngoài ma trận quyền",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/khong-ton-tai"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -647,6 +832,14 @@
     {
       "key": "password",
       "value": "Admin@123"
+    },
+    {
+      "key": "staffUsername",
+      "value": "staff"
+    },
+    {
+      "key": "staffPassword",
+      "value": "Staff@123"
     },
     {
       "key": "foodCategoryId",

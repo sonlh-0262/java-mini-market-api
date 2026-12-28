@@ -92,7 +92,7 @@ class ProductControllerErrorTest {
 
     @Test
     void viewControllerErrorIsNotTurnedIntoProblem() {
-        assertThatThrownBy(() -> mvc.perform(get("/page"))).hasRootCauseInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> mvc.perform(get("/api/products/page"))).hasRootCauseInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -180,7 +180,7 @@ class ProductControllerErrorTest {
     @Controller
     static class PageController {
 
-        @GetMapping("/page")
+        @GetMapping("/api/products/page")
         String page() {
             throw new IllegalStateException("page");
         }

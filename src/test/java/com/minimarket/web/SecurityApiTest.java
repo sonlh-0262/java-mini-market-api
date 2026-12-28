@@ -5,13 +5,18 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.minimarket.entity.AppUser;
+import com.minimarket.fixtures.M3RestFixture;
 import com.minimarket.fixtures.M4UserFixture;
 import com.minimarket.repository.AppUserRepository;
+import com.minimarket.repository.ProductRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,8 +25,13 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,16 +45,24 @@ class SecurityApiTest {
     private M4UserFixture users;
 
     @Autowired
+    private M3RestFixture fixture;
+
+    @Autowired
     private AppUserRepository appUsers;
+
+    @Autowired
+    private ProductRepository products;
 
     @BeforeEach
     void setUp() {
         users.load();
+        fixture.load();
     }
 
     @AfterEach
     void tearDown() {
         users.clear();
+        fixture.clear();
     }
 
     @ParameterizedTest
@@ -74,10 +92,68 @@ class SecurityApiTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "GET    | /api/products                          | 401 | 200 | 200",
+            "GET    | /api/products/{productId}              | 401 | 200 | 200",
+            "POST   | /api/products                          | 401 | 403 | 400",
+            "PUT    | /api/products/{productId}              | 401 | 403 | 400",
+            "DELETE | /api/products/{productId}              | 401 | 403 | 204",
+            "GET    | /api/categories/{categoryId}/products  | 401 | 200 | 200",
+            "POST   | /api/categories/{categoryId}/products  | 401 | 403 | 403",
+            "POST   | /api/stock-movements                   | 401 | 400 | 400",
+            "GET    | /api/reports/vat                       | 401 | 403 | 200",
+            "GET    | /api/reports/low-stock                 | 401 | 403 | 200",
+            "GET    | /actuator/health                       | 200 | 200 | 200",
+            "GET    | /actuator/info                         | 401 | 403 | 200",
+            "GET    | /api/khong-ton-tai                     | 401 | 403 | 403"
+    })
+    void roleMatrix(String method, String path, int anonymous, int staff, int admin) throws Exception {
+        String url = path.replace("{productId}", fixture.productId("TP001").toString())
+                .replace("{categoryId}", fixture.categoryId("Thực phẩm").toString());
+
+        expectStatus(method, url, null, anonymous);
+        expectStatus(method, url, httpBasic("staff", "Staff@123"), staff);
+        assertThat(products.count()).isEqualTo(3);
+        expectStatus(method, url, httpBasic("admin", "Admin@123"), admin);
+    }
+
+    @Test
+    void staffCanMoveStock() throws Exception {
+        mvc.perform(post("/api/stock-movements").with(httpBasic("staff", "Staff@123"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"type":"OUT","productId":%d,"quantity":1}""".formatted(fixture.productId("DM001"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.after").value(1));
+    }
+
+    @Test
+    void missingProductReturns404ProblemForStaff() throws Exception {
+        Long id = fixture.productId("DM001");
+        products.deleteById(id);
+
+        mvc.perform(get("/api/products/{id}", id).with(httpBasic("staff", "Staff@123")))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Không tìm thấy hàng có id = " + id));
+    }
+
     @Test
     void passwordIsStoredAsBcrypt() {
         assertThat(appUsers.findByUsername("admin").orElseThrow().getPassword())
                 .hasSize(60)
                 .startsWith("$2a$10$");
+    }
+
+    private void expectStatus(String method, String url, RequestPostProcessor credentials, int expected)
+            throws Exception {
+        MockHttpServletRequestBuilder request = request(HttpMethod.valueOf(method), url)
+                .contentType(MediaType.APPLICATION_JSON).content("{}").header("If-Match", "*");
+        MvcResult result = mvc.perform(credentials == null ? request : request.with(credentials))
+                .andExpect(header().doesNotExist("Set-Cookie"))
+                .andReturn();
+
+        assertThat(result.getResponse().getStatus()).as("%s %s", method, url).isEqualTo(expected);
+        assertThat(result.getRequest().getSession(false)).isNull();
     }
 }
