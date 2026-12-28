@@ -18,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @ActiveProfiles("test")
-class SampleDataSeederTest {
+class DevDataSeederTest {
 
     @Autowired
     private ProductRepository productRepository;
@@ -32,11 +32,11 @@ class SampleDataSeederTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
-    private SampleDataSeeder seeder;
+    private DevDataSeeder seeder;
 
     @BeforeEach
     void setUp() {
-        seeder = new SampleDataSeeder(productRepository, categoryRepository, supplierRepository);
+        seeder = new DevDataSeeder(productRepository, categoryRepository, supplierRepository);
     }
 
     @AfterEach
@@ -51,8 +51,8 @@ class SampleDataSeederTest {
 
     @Test
     void seedTwiceCreatesFixtureOnce() {
-        seeder.seed();
-        seeder.seed();
+        seeder.run();
+        seeder.run();
 
         assertEquals(12, productRepository.count());
         assertEquals(3, categoryRepository.count());
@@ -61,16 +61,16 @@ class SampleDataSeederTest {
 
     @Test
     void seedAddsOnlyMissingCodesAndKeepsExistingRows() {
-        seeder.seed();
-        productRepository.delete(productRepository.findByCode("TP003").orElseThrow());
+        seeder.run();
+        productRepository.delete(productRepository.findByCode("SS001").orElseThrow());
         Product milk = productRepository.findByCode("TP001").orElseThrow();
         milk.setQuantity(99);
         productRepository.save(milk);
 
-        seeder.seed();
+        seeder.run();
 
         assertEquals(12, productRepository.count());
-        assertTrue(productRepository.findByCode("TP003").isPresent());
+        assertTrue(productRepository.findByCode("SS001").isPresent());
         assertEquals(99, productRepository.findByCode("TP001").orElseThrow().getQuantity());
         assertEquals(3, categoryRepository.count());
         assertEquals(2, supplierRepository.count());
@@ -78,25 +78,13 @@ class SampleDataSeederTest {
 
     @Test
     void seedReusesExistingCategoriesAndSuppliers() {
-        seeder.seed();
+        seeder.run();
         productRepository.deleteAllInBatch();
 
-        seeder.seed();
+        seeder.run();
 
         assertEquals(12, productRepository.count());
         assertEquals(3, categoryRepository.count());
         assertEquals(2, supplierRepository.count());
-    }
-
-    @Test
-    void sampleDataLoaderAddsMissingCodesOnRestart() {
-        SampleDataLoader runner = new SampleDataLoader(productRepository, categoryRepository, supplierRepository);
-
-        runner.run(null);
-        assertEquals(12, productRepository.count());
-
-        productRepository.delete(productRepository.findByCode("TP003").orElseThrow());
-        runner.run(null);
-        assertEquals(12, productRepository.count());
     }
 }

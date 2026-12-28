@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.minimarket.autoconfigure.LowStockProperties;
+import com.minimarket.config.StockProperties;
 import com.minimarket.dto.CategoryStockReport;
 import com.minimarket.dto.ProductSummary;
 import com.minimarket.entity.Product;
@@ -97,7 +97,8 @@ class ProjectionTest {
 
     @Test
     void inventoryServicePrintsOneLinePerCategory() {
-        var inventoryService = new InventoryService(productRepository, productService, event -> { }, new LowStockProperties(false, 5));
+        var inventoryService = new InventoryService(productRepository, productService, event -> { },
+                new StockProperties(5), product -> { });
 
         List<String> lines = inventoryService.stockReport();
 

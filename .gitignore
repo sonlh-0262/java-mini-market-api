@@ -4,11 +4,13 @@ target/
 .vscode/
 *.tmp
 *.log
+logs/
 
 # DB local & secret
 *.db
 *.mv.db
 *.trace.db
 .env
+secrets/
 application-local.yml
 application-local.properties

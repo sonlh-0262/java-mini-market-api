@@ -1,7 +1,7 @@
 package com.minimarket.service;
 
 import com.minimarket.aspect.Audited;
-import com.minimarket.autoconfigure.LowStockProperties;
+import com.minimarket.config.StockProperties;
 import com.minimarket.dto.CategoryStockReport;
 import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Product;
@@ -12,6 +12,7 @@ import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 @Service
 public class InventoryService {
@@ -19,16 +20,19 @@ public class InventoryService {
     private final ProductRepository productRepository;
     private final ProductService productService;
     private final ApplicationEventPublisher events;
-    private final LowStockProperties lowStockProperties;
+    private final StockProperties stockProperties;
+    private final StockAlertNotifier notifier;
 
     public InventoryService(ProductRepository productRepository,
                             ProductService productService,
                             ApplicationEventPublisher events,
-                            LowStockProperties lowStockProperties) {
+                            StockProperties stockProperties,
+                            StockAlertNotifier notifier) {
         this.productRepository = productRepository;
         this.productService = productService;
         this.events = events;
-        this.lowStockProperties = lowStockProperties;
+        this.stockProperties = stockProperties;
+        this.notifier = notifier;
     }
 
     @Audited(action = "IMPORT")
@@ -56,10 +60,19 @@ public class InventoryService {
                     product.getCode(), product.getQuantity(), qty);
         }
         Product product = productService.getByCode(code);
-        if (product.getQuantity() < lowStockProperties.threshold()) {
+        if (product.getQuantity() < stockProperties.lowThreshold()) {
             events.publishEvent(new LowStockEvent(product));
         }
         return new StockChange(product.getCode(), product.getQuantity() + qty, product.getQuantity());
+    }
+
+    @TransactionalEventListener
+    public void sendLowStockAlert(LowStockEvent event) {
+        notifier.notifyLowStock(event.product());
+    }
+
+    public List<Product> findLowStockProducts() {
+        return productRepository.findByQuantityLessThanOrderByQuantityAsc(stockProperties.lowThreshold());
     }
 
     public List<String> stockReport() {

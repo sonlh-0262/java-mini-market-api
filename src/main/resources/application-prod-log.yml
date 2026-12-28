@@ -1,0 +1,7 @@
+logging:
+  file:
+    name: ${LOG_FILE:logs/mini-market-api.log}
+  level:
+    root: WARN
+    com.minimarket: INFO
+    com.zaxxer.hikari: INFO

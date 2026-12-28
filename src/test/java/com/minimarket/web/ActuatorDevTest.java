@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.minimarket.fixtures.SampleDataLoader;
+import com.minimarket.fixtures.DevDataSeeder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,7 +25,7 @@ class ActuatorDevTest {
     private MockMvc mvc;
 
     @MockitoBean
-    private SampleDataLoader sampleDataLoader;
+    private DevDataSeeder devDataSeeder;
 
     @Test
     void healthIsUpWithDatabaseDetails() throws Exception {
@@ -43,8 +43,15 @@ class ActuatorDevTest {
                 .andExpect(jsonPath("$.app.version").value(matchesPattern("\\d+\\.\\d+\\.\\d+.*")));
     }
 
+    @Test
+    void envMasksPassword() throws Exception {
+        mvc.perform(get("/actuator/env/spring.datasource.password"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.property.value").value("******"));
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"beans", "conditions", "mappings", "env"})
+    @ValueSource(strings = {"beans", "conditions", "mappings"})
     void internalEndpointsAreNotExposed(String endpoint) throws Exception {
         mvc.perform(get("/actuator/{endpoint}", endpoint))
                 .andExpect(status().isNotFound());

@@ -12,6 +12,9 @@ M2 (Bài 4): chuyển sang MySQL 8, mapping kế thừa và quan hệ, `@Query`/
 M3 (Bài 5): chuyển sang Spring Boot 4.1.1, REST API `/api/products` và `/api/categories/{id}/products`, phân trang, ETag.
 M3 (Bài 6): thêm Actuator, đối chiếu cấu trúc Boot, starter và auto-configuration.
 M3 (Bài 6 mở rộng): `LowStockAutoConfiguration`, tắt êm, DevTools.
+M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` cho bộ lọc, ràng buộc `page`/`size`.
+M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
+M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
 
 ## Cách chạy
 
@@ -47,9 +50,93 @@ Cần Docker và JDK 21. Thay `<password>`, `<root-password>` bằng mật khẩ
    $env:DB_PASSWORD="<password>"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
    ```
 
+Có thể ghi `DB_PASSWORD=<password>` vào file `.env` ở gốc repo (đã có trong `.gitignore`) thay cho biến môi trường.
+
 Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đặt thêm `DB_URL` (mặc định `jdbc:mysql://localhost:3306/minimarket`) và `DB_USERNAME` (mặc định `minimarket_app`).
 
+### Profile
+
+| Profile | Cơ sở dữ liệu | Schema | Dữ liệu mẫu |
+|---|---|---|---|
+| `dev` | MySQL trong Docker | `update` | 12 sản phẩm |
+| `test` | H2 trong bộ nhớ | `create-drop` | Không |
+| `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | `validate`, bảng phải có sẵn | Không |
+
+`prod` bật kèm `prod-db` và `prod-log`, ghi log ra `logs/mini-market-api.log`, đổi đường dẫn bằng `LOG_FILE`.
+
+`./mvnw spring-boot:run` chạy `dev` khi không đặt `SPRING_PROFILES_ACTIVE`. Chỉ đổi profile bằng biến này hoặc `-Dspring-boot.run.profiles`: đặt qua `spring-boot.run.arguments` hay `spring-boot.run.jvmArguments` thì `dev` vẫn được bật. Chạy từ IDE thì đặt profile `dev` trong cấu hình chạy.
+
+Chạy file jar phải đặt `SPRING_PROFILES_ACTIVE`; không đặt thì ứng dụng dừng vì thiếu `spring.datasource.url`.
+
+```bash
+./mvnw package
+SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:mysql://localhost:3306/minimarket DB_USERNAME=minimarket_app DB_PASSWORD=<password> java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
+```
+
+Trên PowerShell:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE="prod"; $env:DB_URL="jdbc:mysql://localhost:3306/minimarket"; $env:DB_USERNAME="minimarket_app"; $env:DB_PASSWORD="<password>"
+java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
+```
+
+### Chạy cả MySQL và API bằng Docker Compose
+
+Mật khẩu nằm trong `secrets/`, thư mục này không được commit.
+
+```bash
+mkdir -p secrets
+printf '<password>' > secrets/db_password.txt
+printf '<root-password>' > secrets/db_root_password.txt
+./mvnw package
+docker compose up -d --build
+```
+
+Trên PowerShell, tạo file bằng:
+
+```powershell
+New-Item -ItemType Directory -Force secrets
+Set-Content -NoNewline -Encoding ascii secrets/db_password.txt '<password>'
+Set-Content -NoNewline -Encoding ascii secrets/db_root_password.txt '<root-password>'
+```
+
+API chạy profile `prod`, bảng được tạo từ [db/schema.sql](db/schema.sql) khi volume còn trống. Đổi entity thì sửa cả file này; với volume đã có, tự chạy `alter table` tương ứng, hoặc `docker compose down -v` nếu **bỏ được toàn bộ dữ liệu**.
+
+DB `prod` tạo trước khi có bảng khóa `shedlock` thì ứng dụng dừng khi khởi động. Chạy [shedlock.sql](src/main/resources/shedlock.sql) một lần để thêm bảng; với Docker Compose:
+
+```bash
+docker compose cp src/main/resources/shedlock.sql db:/tmp/shedlock.sql
+docker compose exec -e MYSQL_PWD=<password> db mysql -uminimarket_app minimarket -e "source /tmp/shedlock.sql"
+```
+
+Đổi mật khẩu: chạy lệnh sau, ghi mật khẩu mới vào `secrets/db_password.txt` rồi tạo lại container API.
+
+```bash
+docker compose exec -e MYSQL_PWD=<password> db mysql -uminimarket_app -e "alter user user() identified by '<new-password>'"
+docker compose up -d --force-recreate --no-deps api
+```
+
 Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` và `/actuator/info`.
+
+Cảnh báo tồn thấp có hai công tắc riêng, dùng chung ngưỡng `minimarket.stock.low-threshold`:
+
+| Tồn giảm do | Công tắc | Mặc định |
+|---|---|---|
+| Xuất kho, lượt quét hằng ngày | `minimarket.notification.email-enabled` | `false`: ghi log; `true`: kênh email (hiện chỉ ghi log `[EMAIL]`) |
+| `PUT /api/products/{id}` | `minimarket.low-stock.enabled` | `false`: không cảnh báo; `true`: ghi log |
+
+Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket.stock.scan-cron`. Chạy nhiều instance chung CSDL thì mỗi lượt chỉ một instance quét, nhờ khóa trong bảng `shedlock`. Khóa được giữ ít nhất 5 phút, nên lịch dày hơn 5 phút sẽ bị bỏ lượt.
+
+Đổi VAT và ngưỡng tồn kho không cần build lại:
+
+| Key | Mặc định | Biến môi trường |
+|---|---|---|
+| `minimarket.vat.food` | 0.05 | `MINIMARKET_VAT_FOOD` |
+| `minimarket.vat.crockery` | 0.10 | `MINIMARKET_VAT_CROCKERY` |
+| `minimarket.vat.electronics` | 0.10 | `MINIMARKET_VAT_ELECTRONICS` |
+| `minimarket.stock.low-threshold` | 5 | `MINIMARKET_STOCK_LOWTHRESHOLD` |
+
+VAT phải từ 0 đến 1, ngưỡng phải từ 0; giá trị sai làm ứng dụng dừng khi khởi động.
 
 Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 3. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
 
@@ -59,11 +146,11 @@ docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "
 
 Câu SQL dùng để kiểm tra dữ liệu M2 nằm ở [docs/m2-evidence/mysql-queries.sql](docs/m2-evidence/mysql-queries.sql), ảnh kết quả ở [docs/m2-evidence/images/](docs/m2-evidence/images/).
 
-Test mặc định chạy trên H2 in-memory. Để chạy cùng bộ test trên MySQL, trỏ tới một DB test riêng (Hibernate dùng `create` nên xóa và tạo lại bảng của DB đó):
+Test mặc định chạy trên H2 in-memory. Để chạy cùng bộ test trên MySQL, trỏ tới một DB test riêng (`TEST_DB_DDL_AUTO=create` nên bảng của DB đó bị xóa và tạo lại):
 
 ```bash
 docker exec -e MYSQL_PWD=<root-password> minimarket-mysql mysql -uroot -e "create database minimarket_test; grant all privileges on minimarket_test.* to 'minimarket_app'@'%'"
-TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimarket_app TEST_DB_PASSWORD=<password> ./mvnw verify
+TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimarket_app TEST_DB_PASSWORD=<password> TEST_DB_DDL_AUTO=create ./mvnw verify
 ```
 
 ## API
@@ -76,10 +163,13 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `PUT /api/products/{id}` | 200 + `ETag` mới | 400, 404, 409 đổi mã hoặc đổi loại, 412 `If-Match` đã cũ, 415, 428 thiếu `If-Match` |
 | `DELETE /api/products/{id}` | 204 | 404, 409 đang được tham chiếu, 412 `If-Match` đã cũ |
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
+| `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
 
-- `page` từ 0; `size` mặc định 20, tối đa 100; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
+- `page` từ 0; `size` mặc định 20, từ 1, lớn hơn 100 thì lấy 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
-- Lỗi trả `application/problem+json`.
+- `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
+- `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
+- Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi được Spring nối bằng `, and `.
 
 ## Hợp tác với AI
 
@@ -112,7 +202,7 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Test không phụ thuộc MySQL | `TestDataLabConfig`: H2 mặc định, có `TEST_DB_URL` thì dùng MySQL test | Chấp nhận có chỉnh | `create-drop` làm context này xóa bảng của context khác dùng chung DB, nên MySQL dùng `create` | 84/84 pass trên H2 và trên MySQL |
 | Loại `DataLabConfig` khỏi scan của `AppConfig` | `excludeFilters`, truyền config dữ liệu tường minh | Chấp nhận | Ghi đè bean theo thứ tự quét không ổn định, test AOP nối nhầm MySQL | `AspectBehaviorTest`, `AuditAspectTest` pass |
 | So sánh chiến lược kế thừa | Giữ `SINGLE_TABLE`, thử `JOINED` trên DB phụ | Chấp nhận | Không ảnh hưởng DB chính | `JOINED` sinh bảng con và `left join`; quay lại thì DB chính vẫn 12 sản phẩm |
-| `vatRate()`/`vatAmount()` | Hằng số trong lớp con theo slide | Chấp nhận tạm | Rule yêu cầu đọc từ cấu hình (Bài 8), làm tròn (Q1) chưa chốt | `subclassesReportTypeAndVat` |
+| `vatRate()`/`vatAmount()` | Hằng số trong lớp con theo slide | Chấp nhận tạm, Bài 8 thay bằng `VatProperties` | Rule yêu cầu đọc từ cấu hình (Bài 8), làm tròn từng dòng theo Java Core: `HALF_UP` đến đồng | `ReportServiceTest` |
 | Quan hệ Category/Supplier/Product | `@ManyToOne(LAZY)`, `mappedBy`, `@ManyToMany`, `addProduct` | Chấp nhận | Phía sở hữu là `Product.category` | `JpaMappingTest`; xóa danh mục còn hàng ném `DataIntegrityViolationException`, vẫn 12 sản phẩm |
 | `@Query`, native, `@Modifying` | `search`, `findLowStockNative` (có `countQuery`), `increasePrice` (`clearAutomatically`) | Chấp nhận | Đọc lại giá không dính cache cũ | `increasePrice` trả 3 dòng, giá +10%, log một câu `update` |
 | Chặn giá ≤ 0 khi tăng hàng loạt | AI tự phát hiện khi review: `percent <= -100` | Chấp nhận | Bulk update bỏ qua kiểm tra trong entity | `increasePriceRejectsNonPositiveResultingPrice` |
@@ -139,5 +229,32 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bật Actuator | Mở `health`, `info` chỉ ở profile `dev`; `beans`, `conditions`, `mappings` bật tạm bằng tham số dòng lệnh | Chấp nhận | Không để lộ thông tin nội bộ, không phải nhớ tắt trong file cấu hình | `ActuatorDevTest`, `ActuatorDefaultTest` |
 | Kiểm chứng component scan | Chuyển controller và lớp main sang package khác trên bản sao của project | Chấp nhận | Không làm hỏng code đang chạy | `GET /api/products/{id}` đổi từ 200 sang 404, health vẫn UP |
 | Cảnh báo tồn thấp khi sửa sản phẩm | `ProductService.update` phát event, gọi `LowStockNotifier.check` sau commit thay vì gọi trực tiếp | Chấp nhận | Không cảnh báo khi update bị rollback | `QuantityChangeAlertTest`; fail khi đổi sang `@EventListener` |
-| Nạp dữ liệu mẫu | Đổi `DevDataRunner` thành `SampleDataLoader`, không thêm loader thứ hai | Chấp nhận | Chỉ một cơ chế seed | `SampleDataSeederTest` |
+| Nạp dữ liệu mẫu | Đổi `DevDataRunner` thành `SampleDataLoader`, không thêm loader thứ hai | Chấp nhận, Bài 8 đổi thành `DevDataSeeder` | Chỉ một cơ chế seed | `DevDataSeederTest` |
 | Kiểm chứng tắt êm | `SlowController` chỉ có trên bản sao | Chấp nhận | Không thêm endpoint ngoài đặc tả | Ctrl+C khi request đang chạy, timeout 20s và 3s |
+
+### Milestone M3 — Bài 7 (Annotations)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: tiêm hai `StockAlertNotifier` vào `InventoryService` | Gọi notifier trong `@TransactionalEventListener`, không gọi trong `exportStock` | Chấp nhận | Rollback thì không gửi cảnh báo | `LowStockAlertTest`; bỏ `@Primary` thì ứng dụng dừng với `required a single bean, but 2 were found` |
+| Bài 2: thống nhất `GET /api/products` | `@ModelAttribute ProductFilter` cho `type`, `q`; `page`, `size` là `@RequestParam` có ràng buộc; giới hạn 100 chỉ còn ở service | Chấp nhận | `Pageable` tự đổi `page=-1` thành trang 0 nên client không biết mình gửi sai | `ProductApiTest`: `page=-1`, `size=0`, `page=abc` trả 200 trên code cũ, 400 sau khi sửa |
+| Bài 3: bổ sung ca biên validation | Áp cùng ràng buộc `page`, `size` cho `GET /api/categories/{id}/products`; thêm ca `name` dài 101 ký tự và kiểm service không bị gọi khi request sai | Chấp nhận | Hai endpoint danh sách phải cùng một quy tắc | `CategoryApiTest`, `ProductControllerTest.invalidRequestDoesNotReachService`, `ProductApiTest.nameLongerThan100Returns400` |
+| Bài 4: slice test cho repository | Chuyển `ProductRepositoryTest` sang `@DataJpaTest`, giữ DB của profile `test` bằng `Replace.NONE` | Chấp nhận | Mặc định `@DataJpaTest` tự thay DB nên sẽ bỏ qua `TEST_DB_URL` | Log `ProductControllerTest` không có `HikariPool`; xóa `@Valid` thì ca giá âm thất bại |
+| Bài 5: chọn notifier theo cấu hình, quét tồn kho | `NotificationConfig` với `@ConditionalOnProperty` thay `@Primary`/`@Qualifier` của Bài 1; `@Async` cho kênh email; tắt lịch quét trong profile `test` | Chấp nhận | Mỗi lần chạy chỉ có một notifier; lịch 7h00 không chen vào lúc chạy test | `NotificationConfigTest`, `LowStockAlertTest`; chạy với cron 10 giây thấy quét ở `scheduling-1`, email ở `task-1` |
+
+### Milestone M3 — Bài 8 (Application Properties)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: chuẩn hóa `application.yml` | Mở `health`, `info` ở cấu hình chung; chi tiết `health` và nội dung `info` chỉ có ở `dev` | Chấp nhận | Đề yêu cầu mở ở mọi profile, vẫn không lộ thông tin DB | `ActuatorDefaultTest`; chạy với `--server.port=9090` thấy `Tomcat started on port 9090` |
+| Bài 2: gom VAT và ngưỡng tồn kho | `VatProperties`, `StockProperties` trong `config`; xóa `vatRate()`, `vatAmount()` khỏi entity | Chấp nhận có chỉnh | Ngưỡng chỉ chỉnh ở `minimarket.stock.low-threshold`; `LowStockProperties` của auto-configuration lấy lại giá trị này. Chuyển `NotificationConfig` sang package `notification` để `config` và `service` không phụ thuộc vòng | `ReportServiceTest`, `QuantityChangeAlertTest` đổi giá trị rồi kiểm mọi nơi dùng; `MINIMARKET_VAT_FOOD=1.5` thì ứng dụng dừng |
+| Bài 2: `GET /api/reports/low-stock` | Phân trang, tối đa 100, xếp theo tồn tăng dần | Chấp nhận | Cùng quy tắc với các endpoint danh sách khác | `ReportApiTest` |
+| Bài 3: tách profile `dev`, `test`, `prod` | `prod` lấy thông tin kết nối từ biến môi trường, `ddl-auto: validate` | Chấp nhận có chỉnh | Test trên MySQL dùng `TEST_DB_DDL_AUTO=create`: `create-drop` làm context đóng trước xóa bảng của context khác | `ProfileConfigTest`; chạy với `SPRING_PROFILES_ACTIVE=prod` |
+| Bài 3: `DevDataSeeder` | Đề nêu nạp khi bảng rỗng | Chấp nhận có chỉnh | Nạp theo mã còn thiếu của `m2-12`: bảng rỗng ra đủ 12 mặt hàng, xóa `TP001` rồi khởi động lại thì có lại. Thay cho `SampleDataLoader` để chỉ có một cơ chế seed | `DevDataSeederTest` |
+| Bài 3: profile mặc định | Đề nêu `spring.profiles.default: dev` | Từ chối sau review PR #4 | Quên đặt profile trên server thì ứng dụng chạy `dev` trên DB thật. `dev` chỉ còn là mặc định của `spring-boot:run`, khai trong `pom.xml` và nhường `SPRING_PROFILES_ACTIVE` | `ProfileConfigTest`; `java -jar` thiếu profile dừng ngay, `spring-boot:run` in `The following 1 profile is active: "dev"` |
+| Bài 4: chạy MySQL và API bằng Docker | `compose.yml` cấp mật khẩu qua Docker secret, `prod` đọc bằng `configtree` | Chấp nhận có chỉnh | `prod` chỉ `validate` nên cần `db/schema.sql` tạo bảng cho volume mới | Chạy từ volume trống: health `UP`; đổi mật khẩu MySQL, sửa file secret, khởi động lại thấy `HikariPool-1 - Start completed` |
+| Bài 4: mở endpoint `env` | Chỉ mở ở `dev`, giữ mặc định che giá trị | Chấp nhận | Kiểm được nguồn của cấu hình mà không lộ mật khẩu | `ActuatorDevTest.envMasksPassword`; ở `prod` trả 404 |
+| Bài 5: profile group | Tách `prod` thành `prod-db`, `prod-log` | Chấp nhận | Đổi cấu hình log không đụng tới cấu hình CSDL | `ProfileConfigTest`; log in `The following 3 profiles are active: "prod", "prod-db", "prod-log"` |
+| Bài 5: metadata cấu hình | `spring-boot-configuration-processor` trong `annotationProcessorPaths` | Chấp nhận | IDE gợi ý khóa `minimarket.*`, không thêm thư viện vào jar | `target/classes/META-INF/spring-configuration-metadata.json` có `minimarket.vat.food`; `StockPropertiesTest` |
+| Review PR #4: lượt quét chạy ở mọi instance | ShedLock 7.13.0 với `JdbcTemplateLockProvider`, giờ của CSDL | Chấp nhận | Khóa nằm trong CSDL nên đúng khi chạy nhiều instance; thiếu bảng khóa thì ứng dụng dừng | `LowStockAlertTest.scanIsSkippedWhileLockIsHeld`, `SchedulingConfigTest`; chạy 2 instance `prod` chung CSDL, cron 15 giây: tổng cộng 1 lượt quét |
+| Review PR #4: câu lỗi 400 | Khai `problemDetail.<exception>` và mã ràng buộc trong `messages.properties` | Chấp nhận | Không cần thêm handler; client biết trường nào sai | `ProductApiTest`, `CategoryApiTest`, `ReportApiTest` kiểm `$.detail` |

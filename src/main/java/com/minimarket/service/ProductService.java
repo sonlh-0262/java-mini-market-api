@@ -1,5 +1,7 @@
 package com.minimarket.service;
 
+import com.minimarket.config.VatProperties;
+import com.minimarket.dto.ProductFilter;
 import com.minimarket.dto.ProductListItem;
 import com.minimarket.dto.ProductRequest;
 import com.minimarket.dto.ProductResponse;
@@ -19,6 +21,7 @@ import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.SupplierRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,15 +45,19 @@ public class ProductService {
     private final CategoryRepository categoryRepository;
     private final SupplierRepository supplierRepository;
     private final ApplicationEventPublisher events;
+    private final Clock clock;
+    private final VatProperties vat;
 
     public ProductService(ProductRepository productRepository, FoodRepository foodRepository,
                           CategoryRepository categoryRepository, SupplierRepository supplierRepository,
-                          ApplicationEventPublisher events) {
+                          ApplicationEventPublisher events, Clock clock, VatProperties vat) {
         this.productRepository = productRepository;
         this.foodRepository = foodRepository;
         this.categoryRepository = categoryRepository;
         this.supplierRepository = supplierRepository;
         this.events = events;
+        this.clock = clock;
+        this.vat = vat;
     }
 
     public List<Product> findAll() {
@@ -63,14 +70,14 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ProductResponse> search(ProductType type, String keyword, Pageable pageable) {
-        String normalizedKeyword = keyword.strip();
+    public Page<ProductResponse> search(ProductFilter filter, Pageable pageable) {
+        String keyword = filter.keyword() == null ? "" : filter.keyword().strip();
         Pageable safePageable = safePageable(pageable);
-        Page<Product> products = type == null
+        Page<Product> products = filter.type() == null
                 ? productRepository.findByNameContainingIgnoreCaseOrCodeContainingIgnoreCase(
-                        normalizedKeyword, normalizedKeyword, safePageable)
-                : productRepository.searchByType(entityClass(type), normalizedKeyword, safePageable);
-        return products.map(ProductResponse::from);
+                        keyword, keyword, safePageable)
+                : productRepository.searchByType(entityClass(filter.type()), keyword, safePageable);
+        return products.map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -78,12 +85,17 @@ public class ProductService {
         if (!categoryRepository.existsById(categoryId)) {
             throw new NotFoundException("category.not-found", categoryId.toString());
         }
-        return productRepository.findByCategoryId(categoryId, safePageable(pageable)).map(ProductResponse::from);
+        return productRepository.findByCategoryId(categoryId, safePageable(pageable)).map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> findByQuantityLessThan(int threshold, Pageable pageable) {
+        return productRepository.findByQuantityLessThan(threshold, safePageable(pageable)).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
     public ProductResponse findById(Long id) {
-        return ProductResponse.from(getById(id));
+        return toResponse(getById(id));
     }
 
     @Transactional
@@ -101,7 +113,7 @@ public class ProductService {
             case ELECTRONICS -> new Electronics(code, request.name(), request.quantity(), request.price(), category,
                     request.warrantyMonths(), request.powerKw());
         };
-        return ProductResponse.from(productRepository.save(product));
+        return toResponse(productRepository.save(product));
     }
 
     @Transactional
@@ -130,7 +142,7 @@ public class ProductService {
         if (saved.getQuantity() != previousQuantity) {
             events.publishEvent(new QuantityChangedEvent(saved.getCode(), saved.getQuantity()));
         }
-        return ProductResponse.from(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -183,6 +195,10 @@ public class ProductService {
         return productRepository.increasePrice(categoryId, factor);
     }
 
+    private ProductResponse toResponse(Product product) {
+        return ProductResponse.from(product, vat.rateFor(product.getType()));
+    }
+
     private Product getById(Long id) {
         return productRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("product.not-found", id.toString()));
@@ -202,11 +218,12 @@ public class ProductService {
         List<Sort.Order> orders = pageable.getSort().stream()
                 .map(order -> sortOrder(order.getProperty(), order.getDirection()))
                 .toList();
-        if (pageable.getOffset() > Integer.MAX_VALUE) {
+        PageRequest safePageable = PageRequest.of(pageable.getPageNumber(),
+                Math.min(pageable.getPageSize(), MAX_PAGE_SIZE), Sort.by(orders).and(Sort.by("id")));
+        if (safePageable.getOffset() > Integer.MAX_VALUE) {
             throw new BusinessException("product.page.invalid");
         }
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by(orders).and(Sort.by("id")));
+        return safePageable;
     }
 
     private static PageRequest pageRequest(int page, int size, String sortField, Sort.Direction direction) {

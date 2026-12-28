@@ -5,5 +5,5 @@ import com.minimarket.entity.Product;
 @FunctionalInterface
 public interface StockAlertNotifier {
 
-    void lowStock(Product product);
+    void notifyLowStock(Product product);
 }

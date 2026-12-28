@@ -61,11 +61,6 @@ public class Food extends Product {
         return ProductType.FOOD;
     }
 
-    @Override
-    public BigDecimal vatRate() {
-        return new BigDecimal("0.05");
-    }
-
     public LocalDate getMfgDate() {
         return mfgDate;
     }

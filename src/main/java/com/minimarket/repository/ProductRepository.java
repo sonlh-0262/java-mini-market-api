@@ -56,6 +56,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<ProductSummary> findByQuantityLessThan(int threshold);
 
+    Page<Product> findByQuantityLessThan(int threshold, Pageable pageable);
+
     @Query("""
             select new com.minimarket.dto.CategoryStockReport(
                 c.name, count(p), sum(p.quantity), sum(p.price * p.quantity))

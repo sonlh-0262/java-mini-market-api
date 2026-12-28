@@ -1,18 +1,18 @@
 server:
+  port: 8080
   shutdown: graceful
 spring:
   application:
     name: mini-market-api
+  profiles:
+    group:
+      prod: prod-db, prod-log
   lifecycle:
     timeout-per-shutdown-phase: 20s
   messages:
     fallback-to-system-locale: false
   jpa:
     open-in-view: false
-  data:
-    web:
-      pageable:
-        max-page-size: 100
   jackson:
     deserialization:
       accept-float-as-int: false
@@ -22,6 +22,23 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+logging:
+  level:
+    root: INFO
+    com.minimarket: INFO
 minimarket:
+  notification:
+    email-enabled: false
+  vat:
+    food: 0.05
+    crockery: 0.10
+    electronics: 0.10
+  stock:
+    low-threshold: 5
   low-stock:
-    threshold: 5
+    threshold: ${minimarket.stock.low-threshold}

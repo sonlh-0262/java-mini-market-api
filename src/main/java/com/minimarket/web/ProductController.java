@@ -1,19 +1,23 @@
 package com.minimarket.web;
 
+import com.minimarket.dto.ProductFilter;
 import com.minimarket.dto.ProductRequest;
 import com.minimarket.dto.ProductResponse;
-import com.minimarket.entity.ProductType;
 import com.minimarket.service.ProductService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.net.URI;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.web.PageableDefault;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
+import org.springframework.data.web.SortDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -37,10 +41,11 @@ public class ProductController {
     }
 
     @GetMapping
-    public PagedModel<ProductResponse> search(@RequestParam(required = false) ProductType type,
-                                              @RequestParam(name = "q", defaultValue = "") String keyword,
-                                              @PageableDefault(size = 20, sort = "name") Pageable pageable) {
-        return new PagedModel<>(productService.search(type, keyword, pageable));
+    public PagedModel<ProductResponse> search(@ModelAttribute ProductFilter filter,
+                                              @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+                                              @RequestParam(defaultValue = "20") @Positive int size,
+                                              @SortDefault("name") Sort sort) {
+        return new PagedModel<>(productService.search(filter, PageRequest.of(page, size, sort)));
     }
 
     @GetMapping("/{id}")
@@ -53,7 +58,7 @@ public class ProductController {
         ProductResponse created = productService.create(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(created.id()).toUri();
-        return ResponseEntity.created(location).eTag(etag(created.version())).body(created);
+        return ResponseEntity.created(location).eTag(etag(created)).body(created);
     }
 
     @PutMapping("/{id}")
@@ -76,18 +81,18 @@ public class ProductController {
     }
 
     private long matchedVersion(Long id, ServletWebRequest webRequest) {
-        long version = productService.findById(id).version();
-        if (webRequest.checkNotModified(etag(version))) {
+        ProductResponse current = productService.findById(id);
+        if (webRequest.checkNotModified(etag(current))) {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "product.version.stale");
         }
-        return version;
+        return current.version();
     }
 
     private static ResponseEntity<ProductResponse> okWithEtag(ProductResponse product) {
-        return ResponseEntity.ok().eTag(etag(product.version())).body(product);
+        return ResponseEntity.ok().eTag(etag(product)).body(product);
     }
 
-    private static String etag(long version) {
-        return "\"" + version + "\"";
+    private static String etag(ProductResponse product) {
+        return "\"%d-%s\"".formatted(product.version(), product.vatRate().toPlainString());
     }
 }

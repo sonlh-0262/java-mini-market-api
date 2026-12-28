@@ -2,7 +2,7 @@
 
 | Fixture | Nội dung | Nơi định nghĩa | Cách nạp |
 |---|---|---|---|
-| `m2-12` | TP001–TP005, SS001–SS004, DM001–DM003; 3 danh mục, 2 nhà cung cấp | `SampleDataSeeder` | Tự nạp mã còn thiếu mỗi lần chạy profile `dev` |
+| `m2-12` | TP001–TP005, SS001–SS004, DM001–DM003; 3 danh mục, 2 nhà cung cấp | `DevDataSeeder` (dev), `M2Fixture` (test) | `dev` tự nạp mã còn thiếu mỗi lần khởi động; mỗi test tự nạp và tự xóa |
 | `m3-rest` | TP001, SS001, DM001; `TP090`, `DM090` dùng cho `POST`, `PUT` | `M3RestFixture` | Mỗi test tự nạp và tự xóa |
 
 Dữ liệu `dev` nhận diện theo `code`, không theo `id`: `id` do DB sinh và đổi sau khi nạp lại.

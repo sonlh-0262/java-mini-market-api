@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.then;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -25,6 +26,8 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -34,12 +37,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.bind.annotation.GetMapping;
 
 @WebMvcTest(ProductController.class)
+@ActiveProfiles("test")
 @Import({ErrorMessageResolver.class, ProductControllerTest.PageController.class})
 @ExtendWith(OutputCaptureExtension.class)
 class ProductControllerTest {
@@ -62,6 +67,19 @@ class ProductControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("TP090"))
                 .andExpect(jsonPath("$.vatRate").value(0.05));
+    }
+
+    @Test
+    void etagChangesWhenVatRateChanges() throws Exception {
+        given(productService.findById(4L)).willReturn(NOODLES);
+        String etag = mvc.perform(get("/api/products/4")).andReturn().getResponse().getHeader("ETag");
+        ProductResponse newVat = new ProductResponse(4L, "TP090", "Mì Hảo Hảo", ProductType.FOOD, 100,
+                new BigDecimal("4500"), new BigDecimal("0.08"), 1L, null, null, null, null, null, null, null, 0L);
+        given(productService.findById(4L)).willReturn(newVat);
+
+        mvc.perform(get("/api/products/4").header("If-None-Match", etag))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vatRate").value(0.08));
     }
 
     @Test
@@ -122,9 +140,24 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.code").value("TP090"));
     }
 
-    @Test
-    void negativeQuantityReturns400() throws Exception {
-        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body(-1)))
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "\"TP090\"      | \" \"",
+            "\"Mì Hảo Hảo\" | \"\"",
+            "\"FOOD\"       | \"TOY\"",
+            "\"FOOD\"       | null",
+            "100            | -1",
+            "4500           | 0",
+            "4500           | -1"
+    })
+    void invalidRequestDoesNotReachService(String valid, String invalid) throws Exception {
+        String body = body(100).replace(valid, invalid);
+        assertThat(body).isNotEqualTo(body(100));
+
+        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/products/4").header("If-Match", "\"0-0.05\"")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
 
         then(productService).shouldHaveNoInteractions();
