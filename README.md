@@ -62,6 +62,8 @@ Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đ
 | `test` | H2 trong bộ nhớ | `create-drop` | Không |
 | `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | `validate`, bảng phải có sẵn | Không |
 
+`prod` bật kèm `prod-db` và `prod-log`, ghi log ra `logs/mini-market-api.log`, đổi đường dẫn bằng `LOG_FILE`.
+
 Production phải đặt `SPRING_PROFILES_ACTIVE=prod`; không đặt thì ứng dụng chạy `dev` và nạp dữ liệu mẫu.
 
 ```bash
@@ -236,3 +238,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 3: log khi chạy không tham số | Đề nêu log `The following 1 profile is active: "dev"` | Từ chối mô tả của đề, giữ `spring.profiles.default` | Boot 4.1.1 in `No active profile set, falling back to 1 default profile: "dev"`; câu của đề chỉ có khi đặt `spring.profiles.active` | Chạy cả hai cách |
 | Bài 4: chạy MySQL và API bằng Docker | `compose.yml` cấp mật khẩu qua Docker secret, `prod` đọc bằng `configtree` | Chấp nhận có chỉnh | `prod` chỉ `validate` nên cần `db/schema.sql` tạo bảng cho volume mới | Chạy từ volume trống: health `UP`; đổi mật khẩu MySQL, sửa file secret, khởi động lại thấy `HikariPool-1 - Start completed` |
 | Bài 4: mở endpoint `env` | Chỉ mở ở `dev`, giữ mặc định che giá trị | Chấp nhận | Kiểm được nguồn của cấu hình mà không lộ mật khẩu | `ActuatorDevTest.envMasksPassword`; ở `prod` trả 404 |
+| Bài 5: profile group | Tách `prod` thành `prod-db`, `prod-log` | Chấp nhận | Đổi cấu hình log không đụng tới cấu hình CSDL | `ProfileConfigTest`; log in `The following 3 profiles are active: "prod", "prod-db", "prod-log"` |
+| Bài 5: metadata cấu hình | `spring-boot-configuration-processor` trong `annotationProcessorPaths` | Chấp nhận | IDE gợi ý khóa `minimarket.*`, không thêm thư viện vào jar | `target/classes/META-INF/spring-configuration-metadata.json` có `minimarket.vat.food`; `StockPropertiesTest` |

@@ -23,10 +23,12 @@ class ProfileConfigTest {
     }
 
     @Test
-    void prodReadsConnectionFromEnvironmentAndOnlyValidatesSchema() {
+    void prodGroupLoadsDatabaseAndLogConfig() {
         runner.withSystemProperties("spring.profiles.active=prod", "DB_URL=jdbc:mysql://db/shop",
                 "DB_USERNAME=app", "DB_PASSWORD=from-env").run(context -> {
             Environment env = context.getEnvironment();
+            assertThat(env.getActiveProfiles()).containsExactly("prod", "prod-db", "prod-log");
+            assertThat(env.getProperty("logging.file.name")).isEqualTo("logs/mini-market-api.log");
             assertThat(env.getProperty("spring.datasource.url")).isEqualTo("jdbc:mysql://db/shop");
             assertThat(env.getProperty("spring.datasource.username")).isEqualTo("app");
             assertThat(env.getProperty("spring.datasource.password")).isEqualTo("from-env");

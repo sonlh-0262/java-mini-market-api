@@ -6,6 +6,8 @@ spring:
     name: mini-market-api
   profiles:
     default: dev
+    group:
+      prod: prod-db, prod-log
   lifecycle:
     timeout-per-shutdown-phase: 20s
   messages:
