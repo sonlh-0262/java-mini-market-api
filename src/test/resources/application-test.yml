@@ -8,6 +8,10 @@ spring:
       ddl-auto: ${TEST_DB_DDL_AUTO:create-drop}
     properties:
       hibernate.generate_statistics: true
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:shedlock.sql
 logging:
   level:
     root: warn

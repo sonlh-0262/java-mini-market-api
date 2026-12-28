@@ -1,8 +1,13 @@
 package com.minimarket.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assumptions.assumeThat;
 
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.Environment;
@@ -13,13 +18,26 @@ class ProfileConfigTest {
             .withInitializer(new ConfigDataApplicationContextInitializer());
 
     @Test
-    void devIsUsedWhenNoProfileIsActive() {
-        runner.run(context -> {
-            Environment env = context.getEnvironment();
-            assertThat(env.getDefaultProfiles()).containsExactly("dev");
-            assertThat(env.getProperty("spring.jpa.show-sql")).isEqualTo("true");
-            assertThat(env.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("update");
-        });
+    void noDatabaseIsConfiguredWhenNoProfileIsActive() {
+        runner.withSystemProperties("DB_URL=jdbc:mysql://db/shop", "DB_USERNAME=app", "DB_PASSWORD=from-env")
+                .run(context -> {
+                    Environment env = context.getEnvironment();
+                    assertThat(env.getDefaultProfiles()).containsExactly("default");
+                    assertThat(env.getProperty("spring.datasource.url")).isNull();
+                    assertThat(env.getProperty("spring.jpa.hibernate.ddl-auto")).isNull();
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"dev", "prod"})
+    void missingPasswordIsEmptyInsteadOfPlaceholder(String profile) {
+        assumeThat(System.getenv("DB_PASSWORD")).isNull();
+        assumeThat(Path.of(".env")).doesNotExist();
+
+        runner.withSystemProperties("spring.profiles.active=" + profile, "DB_URL=jdbc:mysql://db/shop",
+                "DB_USERNAME=app").run(context ->
+                assertThat(Binder.get(context.getEnvironment()).bind("spring.datasource.password", String.class).get())
+                        .isEmpty());
     }
 
     @Test

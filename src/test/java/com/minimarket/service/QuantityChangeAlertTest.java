@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.minimarket.autoconfigure.LowStockNotifier;
+import com.minimarket.autoconfigure.LowStockProperties;
 import com.minimarket.dto.ProductRequest;
 import com.minimarket.entity.Product;
 import com.minimarket.entity.ProductType;
@@ -40,6 +41,9 @@ class QuantityChangeAlertTest {
 
     @Autowired
     private InventoryService inventoryService;
+
+    @Autowired
+    private LowStockProperties lowStock;
 
     @MockitoSpyBean
     private StockAlertNotifier exportNotifier;
@@ -87,10 +91,11 @@ class QuantityChangeAlertTest {
     }
 
     @Test
-    void configuredThresholdAlsoAppliesToExport() {
+    void configuredThresholdAppliesToUpdateAndExport() {
         inventoryService.exportStock("TP001", 3);
 
         verify(exportNotifier).notifyLowStock(any());
+        assertThat(lowStock.threshold()).isEqualTo(10);
     }
 
     private void updateQuantity(int quantity) {

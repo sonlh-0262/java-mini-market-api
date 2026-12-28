@@ -5,7 +5,6 @@ spring:
   application:
     name: mini-market-api
   profiles:
-    default: dev
     group:
       prod: prod-db, prod-log
   lifecycle:
@@ -41,4 +40,5 @@ minimarket:
     electronics: 0.10
   stock:
     low-threshold: 5
-    expiry-warning-days: 3
+  low-stock:
+    threshold: ${minimarket.stock.low-threshold}

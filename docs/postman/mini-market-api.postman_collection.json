@@ -322,6 +322,7 @@
               "pm.test(\"page\", () => {",
               "    pm.expect(pm.response.json().page.size).to.eql(5);",
               "    pm.expect(pm.response.json().page.number).to.eql(1);",
+              "    pm.expect(pm.response.json().content).to.have.lengthOf(5);",
               "});"
             ]
           }

@@ -3,12 +3,17 @@ package com.minimarket.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.minimarket.dto.ProductResponse;
+import com.minimarket.entity.Category;
+import com.minimarket.entity.Electronics;
+import com.minimarket.entity.Product;
 import com.minimarket.fixtures.M3RestFixture;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -54,6 +59,14 @@ class ReportServiceTest {
 
         assertThat(vat).isEqualByComparingTo("30720");
         assertThat(productService.findById(fixture.productId("TP001")).vatRate()).isEqualByComparingTo("0.08");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"32505, 3251", "32504, 3250"})
+    void vatIsRoundedHalfUpPerLine(BigDecimal price, BigDecimal expected) {
+        Product cooker = new Electronics("DM001", "Nồi cơm điện", 1, price, new Category("Điện máy"), 12, 0.7);
+
+        assertThat(reportService.vatOf(cooker)).isEqualTo(expected);
     }
 
     @Test

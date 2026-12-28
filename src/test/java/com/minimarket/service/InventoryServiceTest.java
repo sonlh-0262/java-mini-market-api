@@ -13,7 +13,6 @@ import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,7 +42,7 @@ class InventoryServiceTest {
     @BeforeEach
     void setUp() {
         service = new InventoryService(repo, productService, events::add,
-                new StockProperties(5, 3, Duration.ofMinutes(10)), product -> { });
+                new StockProperties(5), product -> { });
         Category food = categoryRepository.save(new Category("Thực phẩm"));
         repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
     }

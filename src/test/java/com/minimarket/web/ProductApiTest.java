@@ -145,9 +145,24 @@ class ProductApiTest {
                 .andExpect(jsonPath("$.content", empty()));
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "type=TOY, Giá trị của type không hợp lệ",
+            "page=abc, Giá trị của page không hợp lệ",
+            "size=abc, Giá trị của size không hợp lệ",
+            "page=-1, page phải >= 0",
+            "size=0, size phải > 0",
+            "sort=abc, Không hỗ trợ sắp xếp theo abc"
+    })
+    void invalidParameterIsNamedInDetail(String query, String detail) throws Exception {
+        assertProblem(mvc.perform(get("/api/products?" + query)), 400)
+                .andExpect(jsonPath("$.detail").value(detail));
+    }
+
     @Test
-    void unknownTypeParameterReturns400() throws Exception {
-        assertProblem(mvc.perform(get("/api/products").param("type", "TOY")), 400);
+    void nonNumericIdReturns400() throws Exception {
+        assertProblem(mvc.perform(get("/api/products/abc")), 400)
+                .andExpect(jsonPath("$.detail").value("Giá trị của id không hợp lệ"));
     }
 
     @Test
@@ -459,11 +474,26 @@ class ProductApiTest {
         assertUnchanged();
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "\"quantity\":100      | \"quantity\":-1       | quantity phải >= 0",
+            "\"price\":4500        | \"price\":0           | price phải > 0",
+            "\"price\":4500        | \"price\":12345678901 | price có tối đa 10 chữ số phần nguyên và 2 chữ số thập phân",
+            "\"FOOD\"              | null                  | type không được để trống",
+            "\"Mì Hảo Hảo\"        | \"   \"               | name không được để trống",
+            "\"FOOD\"              | \"TOY\"               | Không đọc được nội dung gửi lên, hãy kiểm tra cú pháp JSON và kiểu dữ liệu"
+    })
+    void invalidFieldIsNamedInDetail(String valid, String invalid, String detail) throws Exception {
+        assertProblem(send(post("/api/products"), food("TP090", "4500").replace(valid, invalid)), 400)
+                .andExpect(jsonPath("$.detail").value(detail));
+    }
+
     @Test
     void nameLongerThan100Returns400() throws Exception {
         String body = food("TP090", "4500").replace("Mì Hảo Hảo", "a".repeat(101));
 
-        assertProblem(send(post("/api/products"), body), 400);
+        assertProblem(send(post("/api/products"), body), 400)
+                .andExpect(jsonPath("$.detail").value("name dài tối đa 100 ký tự"));
         assertProblem(send(putCurrent(fixture.productId("TP001")), body.replace("TP090", "TP001")), 400);
         assertUnchanged();
 

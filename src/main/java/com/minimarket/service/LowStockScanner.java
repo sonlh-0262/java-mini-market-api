@@ -2,6 +2,7 @@ package com.minimarket.service;
 
 import com.minimarket.entity.Product;
 import java.util.List;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -21,6 +22,7 @@ public class LowStockScanner {
     }
 
     @Scheduled(cron = "${minimarket.stock.scan-cron:0 0 7 * * *}", zone = "Asia/Ho_Chi_Minh")
+    @SchedulerLock(name = "lowStockScan", lockAtLeastFor = "5m", lockAtMostFor = "30m")
     public void scan() {
         List<Product> products = inventoryService.findLowStockProducts();
         log.info("Quét tồn kho: {} sản phẩm sắp hết", products.size());

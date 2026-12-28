@@ -12,7 +12,6 @@ import com.minimarket.fixtures.M2Fixture;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -99,7 +98,7 @@ class ProjectionTest {
     @Test
     void inventoryServicePrintsOneLinePerCategory() {
         var inventoryService = new InventoryService(productRepository, productService, event -> { },
-                new StockProperties(5, 3, Duration.ofMinutes(10)), product -> { });
+                new StockProperties(5), product -> { });
 
         List<String> lines = inventoryService.stockReport();
 

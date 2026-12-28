@@ -13,7 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -77,11 +77,17 @@ class ReportApiTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"page=-1", "page=abc", "size=0", "sort=abc,asc"})
-    void invalidPageOrSortReturns400(String query) throws Exception {
+    @CsvSource(delimiter = '|', value = {
+            "page=-1    | page phải >= 0",
+            "page=abc   | Giá trị của page không hợp lệ",
+            "size=0     | size phải > 0",
+            "sort=abc,asc | Không hỗ trợ sắp xếp theo abc"
+    })
+    void invalidPageOrSortReturns400(String query, String detail) throws Exception {
         mvc.perform(get("/api/reports/low-stock?" + query))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value(detail));
     }
 
     private void setQuantity(String code, int quantity) {

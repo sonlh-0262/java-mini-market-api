@@ -3,6 +3,7 @@ package com.minimarket.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -45,8 +47,12 @@ class LowStockAlertTest {
     @Autowired
     private LowStockScanner scanner;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @BeforeEach
     void setUp() {
+        jdbc.update("update shedlock set lock_until = '2000-01-01 00:00:00'");
         Category food = categories.save(new Category("Thực phẩm"));
         Category crockery = categories.save(new Category("Đồ sứ"));
         repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
@@ -77,6 +83,18 @@ class LowStockAlertTest {
         scanner.scan();
 
         verify(notifier).notifyLowStock(argThat(p -> p.getCode().equals("DM002")));
+        verifyNoMoreInteractions(notifier);
+    }
+
+    @Test
+    void scanIsSkippedWhileLockIsHeld() {
+        service.exportStock("TP001", 8);
+        clearInvocations(notifier);
+
+        scanner.scan();
+        scanner.scan();
+
+        verify(notifier).notifyLowStock(argThat(p -> p.getCode().equals("TP001")));
         verifyNoMoreInteractions(notifier);
     }
 

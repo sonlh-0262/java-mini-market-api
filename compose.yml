@@ -17,6 +17,7 @@ services:
   api:
     build: .
     image: mini-market-api:1.0
+    stop_grace_period: 30s
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:mysql://db:3306/minimarket

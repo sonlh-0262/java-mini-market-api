@@ -5,6 +5,7 @@ import com.minimarket.config.VatProperties;
 import com.minimarket.dto.ProductResponse;
 import com.minimarket.entity.Product;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -34,7 +35,8 @@ public class ReportService {
 
     public BigDecimal vatOf(Product product) {
         return product.getPrice().multiply(BigDecimal.valueOf(product.getQuantity()))
-                .multiply(vat.rateFor(product.getType()));
+                .multiply(vat.rateFor(product.getType()))
+                .setScale(0, RoundingMode.HALF_UP);
     }
 
     public Page<ProductResponse> lowStock(Pageable pageable) {

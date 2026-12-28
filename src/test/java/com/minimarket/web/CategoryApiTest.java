@@ -13,7 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -65,11 +65,18 @@ class CategoryApiTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"page=-1", "page=abc", "size=0", "size=abc", "sort=abc,asc"})
-    void invalidSortOrPageReturns400(String query) throws Exception {
+    @CsvSource(delimiter = '|', value = {
+            "page=-1    | page phải >= 0",
+            "page=abc   | Giá trị của page không hợp lệ",
+            "size=0     | size phải > 0",
+            "size=abc   | Giá trị của size không hợp lệ",
+            "sort=abc,asc | Không hỗ trợ sắp xếp theo abc"
+    })
+    void invalidSortOrPageReturns400(String query, String detail) throws Exception {
         mvc.perform(get("/api/categories/{id}/products?" + query, fixture.categoryId("Đồ sứ")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value(detail));
     }
 
     @Test

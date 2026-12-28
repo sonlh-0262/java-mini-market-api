@@ -54,9 +54,9 @@ class DevDataSeederTest {
         seeder.run();
         seeder.run();
 
-        assertEquals(3, productRepository.count());
+        assertEquals(12, productRepository.count());
         assertEquals(3, categoryRepository.count());
-        assertEquals(1, supplierRepository.count());
+        assertEquals(2, supplierRepository.count());
     }
 
     @Test
@@ -69,11 +69,11 @@ class DevDataSeederTest {
 
         seeder.run();
 
-        assertEquals(3, productRepository.count());
+        assertEquals(12, productRepository.count());
         assertTrue(productRepository.findByCode("SS001").isPresent());
         assertEquals(99, productRepository.findByCode("TP001").orElseThrow().getQuantity());
         assertEquals(3, categoryRepository.count());
-        assertEquals(1, supplierRepository.count());
+        assertEquals(2, supplierRepository.count());
     }
 
     @Test
@@ -83,8 +83,8 @@ class DevDataSeederTest {
 
         seeder.run();
 
-        assertEquals(3, productRepository.count());
+        assertEquals(12, productRepository.count());
         assertEquals(3, categoryRepository.count());
-        assertEquals(1, supplierRepository.count());
+        assertEquals(2, supplierRepository.count());
     }
 }
