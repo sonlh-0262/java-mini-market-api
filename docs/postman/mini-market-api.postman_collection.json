@@ -672,7 +672,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"401\", () => pm.response.to.have.status(401));",
-              "pm.test(\"WWW-Authenticate\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic\"));"
+              "pm.test(\"WWW-Authenticate\", () => pm.expect(pm.response.headers.filter(h => h.key === \"WWW-Authenticate\").map(h => h.value).join()).to.include(\"Basic realm\"));"
             ]
           }
         }
@@ -1028,7 +1028,11 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"403\", () => pm.response.to.have.status(403));"
+              "pm.test(\"403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"ProblemDetail\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    pm.expect(pm.response.json().instance).to.eql(pm.variables.replaceIn(\"/api/products/{{tp001Id}}\"));",
+              "});"
             ]
           }
         }
@@ -1058,7 +1062,37 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"401\", () => pm.response.to.have.status(401));",
-              "pm.test(\"invalid_token\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"error=\\\"invalid_token\\\"\"));"
+              "pm.test(\"invalid_token\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"error=\\\"invalid_token\\\"\"));",
+              "pm.test(\"ProblemDetail\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    pm.expect(pm.response.json().instance).to.eql(pm.variables.replaceIn(\"/api/products\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Báo cáo VAT không đăng nhập",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/vat"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"ProblemDetail\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    pm.expect(pm.response.json().instance).to.eql(pm.variables.replaceIn(\"/api/reports/vat\"));",
+              "});"
             ]
           }
         }

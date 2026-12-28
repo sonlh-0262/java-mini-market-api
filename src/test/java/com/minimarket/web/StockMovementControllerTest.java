@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.minimarket.config.JwtConfig;
 import com.minimarket.config.SecurityConfig;
 import com.minimarket.exception.ErrorMessageResolver;
+import com.minimarket.exception.ProblemDetailSecurityHandler;
 import com.minimarket.exception.InsufficientStockException;
 import com.minimarket.service.StockMovementService;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(StockMovementController.class)
 @ActiveProfiles("test")
-@Import({ErrorMessageResolver.class, JwtConfig.class, SecurityConfig.class})
+@Import({ErrorMessageResolver.class, JwtConfig.class, ProblemDetailSecurityHandler.class,
+        SecurityConfig.class})
 @WithMockUser(roles = "ADMIN")
 class StockMovementControllerTest {
 

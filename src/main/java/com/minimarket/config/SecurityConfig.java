@@ -1,9 +1,13 @@
 package com.minimarket.config;
 
 import com.minimarket.entity.Role;
+import com.minimarket.exception.ProblemDetailSecurityHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.Customizer;
@@ -28,7 +32,20 @@ public class SecurityConfig {
     private static final String STAFF = Role.STAFF.name();
 
     @Bean
-    public SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
+    @Order(1)
+    public SecurityFilterChain adminSecurity(HttpSecurity http) throws Exception {
+        return http
+                .securityMatcher("/admin/**", "/login", "/logout", "/default-ui.css")
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/admin/**").hasRole(STAFF)
+                        .anyRequest().hasRole(ADMIN))
+                .formLogin(form -> form.defaultSuccessUrl("/admin"))
+                .build();
+    }
+
+    @Bean
+    public SecurityFilterChain apiSecurity(HttpSecurity http, ProblemDetailSecurityHandler problemHandler)
+            throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
@@ -38,26 +55,25 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers("/actuator/**").hasRole(ADMIN)
                         .requestMatchers("/api/me").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**")
-                        .hasAnyRole(ADMIN, STAFF)
+                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**").hasRole(STAFF)
                         .requestMatchers("/api/products/**").hasRole(ADMIN)
-                        .requestMatchers("/api/stock-movements/**", "/api/orders/**").hasAnyRole(ADMIN, STAFF)
+                        .requestMatchers("/api/stock-movements/**", "/api/orders/**").hasRole(STAFF)
                         .requestMatchers("/api/reports/**").hasRole(ADMIN)
                         .anyRequest().denyAll())
-                .httpBasic(basic -> basic.authenticationEntryPoint(basicEntryPoint()))
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
+                .httpBasic(basic -> basic.authenticationEntryPoint(problemHandler))
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(Customizer.withDefaults())
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler))
                 .build();
     }
 
-    private static AuthenticationEntryPoint basicEntryPoint() {
-        BasicAuthenticationEntryPoint basic = new BasicAuthenticationEntryPoint();
-        basic.setRealmName("mini-market-api");
-        return (request, response, ex) -> {
-            if (ex instanceof AuthenticationServiceException) {
-                throw ex;
-            }
-            basic.commence(request, response, ex);
-        };
+    @Bean
+    public static RoleHierarchy roleHierarchy() {
+        return RoleHierarchyImpl.withDefaultRolePrefix().role(ADMIN).implies(STAFF).build();
     }
 
     @Bean

@@ -186,7 +186,9 @@ class JwtApiTest {
     private void assertInvalidToken(String token) throws Exception {
         withToken(token)
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().string("WWW-Authenticate", startsWith("Bearer error=\"invalid_token\"")));
+                .andExpect(header().string("WWW-Authenticate", startsWith("Bearer error=\"invalid_token\"")))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.instance").value("/api/products"));
     }
 
     private static void assertLoginFailed(ResultActions result) throws Exception {

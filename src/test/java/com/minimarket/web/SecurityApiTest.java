@@ -81,7 +81,9 @@ class SecurityApiTest {
     void wrongCredentialsReturn401(String username, String password) throws Exception {
         mvc.perform(get("/api/me").with(httpBasic(username, password)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().string("WWW-Authenticate", startsWith("Basic ")));
+                .andExpect(header().string("WWW-Authenticate", startsWith("Basic ")))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.instance").value("/api/me"));
     }
 
     @Test

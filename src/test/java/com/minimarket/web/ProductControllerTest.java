@@ -17,6 +17,7 @@ import com.minimarket.config.SecurityConfig;
 import com.minimarket.dto.ProductResponse;
 import com.minimarket.entity.ProductType;
 import com.minimarket.exception.ErrorMessageResolver;
+import com.minimarket.exception.ProblemDetailSecurityHandler;
 import com.minimarket.service.ProductService;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(ProductController.class)
 @ActiveProfiles("test")
-@Import({ErrorMessageResolver.class, JwtConfig.class, SecurityConfig.class})
+@Import({ErrorMessageResolver.class, JwtConfig.class, ProblemDetailSecurityHandler.class,
+        SecurityConfig.class})
 @WithMockUser(roles = "ADMIN")
 class ProductControllerTest {
 

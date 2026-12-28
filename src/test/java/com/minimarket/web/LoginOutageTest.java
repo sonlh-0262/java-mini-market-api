@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.minimarket.config.JwtConfig;
 import com.minimarket.config.SecurityConfig;
 import com.minimarket.exception.ErrorMessageResolver;
+import com.minimarket.exception.ProblemDetailSecurityHandler;
 import com.minimarket.service.AuthService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest({CurrentUserController.class, AuthController.class})
 @ActiveProfiles("test")
-@Import({AuthService.class, ErrorMessageResolver.class, JwtConfig.class, SecurityConfig.class})
+@Import({AuthService.class, ErrorMessageResolver.class, JwtConfig.class, ProblemDetailSecurityHandler.class,
+        SecurityConfig.class})
 class LoginOutageTest {
 
     @Autowired

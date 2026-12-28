@@ -204,7 +204,7 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 
 Mỗi request đăng nhập bằng một trong hai cách, sai quyền trả 403:
 
-- **HTTP Basic:** `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm `WWW-Authenticate: Basic`.
+- **HTTP Basic:** `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm hai header `WWW-Authenticate`: `Basic` và `Bearer`.
 - **JWT:** gửi `{"username":"staff","password":"Staff@123"}` tới `POST /api/auth/login`, rồi gửi `Authorization: Bearer <accessToken>`. Token sai hoặc hết hạn trả 401 kèm `WWW-Authenticate: Bearer error="invalid_token"`. Không gửi token cũ khi gọi `/api/auth/login`: token hỏng bị từ chối trước khi kiểm mật khẩu.
 
 Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản chỉ có tác dụng khi token hết hạn. Đổi `JWT_SECRET` làm mọi token đang dùng mất hiệu lực.
@@ -216,10 +216,14 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 | `/api/stock-movements` | 401 | Có | Có |
 | `GET /api/orders/{id}` | 401 | Chỉ đơn mình tạo | Có |
 | `/api/reports/**`, `/actuator/info` | 401 | 403 | Có |
-| `/actuator/health`, `POST /api/auth/login` | Có | Có | Có |
+| `GET /admin/**` | 302 tới `/login` | Có | Có |
+| `/admin/**` với phương thức khác, kèm CSRF token | 302 tới `/login` | 403 | Có |
+| `/actuator/health`, `POST /api/auth/login`, `/.well-known/oauth-protected-resource` (Spring Security tự thêm) | Có | Có | Có |
 | URL hoặc phương thức không có trong bảng (kể cả `HEAD`) | 401 | 403 | 403 |
 
-- 401 và 403 do phân quyền theo URL có body JSON mặc định của Spring Boot (`status`, `error`, `path`), không phải `ProblemDetail`. 403 do service từ chối (đơn của người khác, `GET /api/reports/vat`) là `ProblemDetail`.
+- 401 và 403 của API là `ProblemDetail`, có `instance` và `timestamp` như các lỗi khác.
+- `ADMIN` có mọi quyền của `STAFF` (`RoleHierarchy`), nên quy tắc chung chỉ khai `STAFF`.
+- `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng. Trang quản trị làm ở Bài 12, hiện đăng nhập xong nhận 404.
 - Frontend khác nguồn phải có trong `minimarket.cors.allowed-origins` (`dev`: `http://localhost:5173`; `prod`: mặc định không cho nguồn nào, đặt bằng `MINIMARKET_CORS_ALLOWEDORIGINS`). CORS chỉ chặn JavaScript trong trình duyệt, không thay cho đăng nhập.
 - Chưa có API đặt hàng: bảng `orders` mới có `id` và `created_by`, phần dòng hàng, tổng tiền và trừ tồn làm ở Bài 11.
 - API không tạo session và tắt CSRF. Trình duyệt vẫn có thể tự gửi lại tài khoản Basic đã nhập, nhưng trang khác nguồn không ghi được dữ liệu: `PUT`, `DELETE` và `POST` với `Content-Type: application/json` phải qua preflight CORS, còn `POST` từ form HTML bị trả 415. Endpoint `POST` mới phải nhận body JSON để giữ được điều này.
@@ -228,7 +232,7 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
 - `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
-- Lỗi từ controller trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
+- Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
 - Mọi lỗi này có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
 - Lỗi thiếu hàng và lỗi không tìm thấy sản phẩm theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
 - `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu nhập, xuất chưa được lưu, sẽ thêm ở Bài 11 cùng transaction với tồn kho.
@@ -355,3 +359,6 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 4: token hết hạn | `JwtTimestampValidator(Duration.ZERO)` | Chấp nhận có chỉnh | Mặc định cho lệch 60 giây nên token 1 phút dùng được gần 2 phút | `JwtApiTest.tokenIsRejectedRightAfterExpiry` |
 | Bài 4: claim `roles` | Chỉ lấy quyền có tiền tố `ROLE_` | Chấp nhận có chỉnh | Security 7 thêm `FACTOR_PASSWORD`; mẫu của slide đưa cả giá trị này vào token | `JwtApiTest.loginReturnsTokenWithRoleAndExpiry` |
 | Bài 4: `JWT_SECRET` | Thiếu hoặc ngắn hơn 32 byte thì dừng khi khởi động, câu lỗi không in khóa | Chấp nhận | Không có khóa mặc định trong repo; khóa ngắn chỉ lộ lỗi lúc đăng nhập | `JwtPropertiesTest` |
+| Bài 5: `ProblemDetailSecurityHandler` | Để `BearerTokenAuthenticationEntryPoint` ghi header rồi mới ghi body | Chấp nhận có chỉnh | Mẫu của slide luôn ghi `WWW-Authenticate: Bearer` nên mất `error="invalid_token"` | `JwtApiTest.changedPayloadOrSignatureIsRejected`, `ProductSecurityTest` |
+| Bài 5: `RoleHierarchy` | Không khai `MethodSecurityExpressionHandler` như slide | Chấp nhận có chỉnh | Spring Security 7 tự dùng bean `RoleHierarchy` cho method security | `ProductSecurityTest.adminFollowsMatrix`; bỏ bean `RoleHierarchy` thì đỏ |
+| Bài 5: `/admin/**` | Thêm chain riêng dùng form login và CSRF, chưa có trang | Chấp nhận | Đề yêu cầu kiểm API không bị chuyển hướng và `/admin/**` giữ CSRF; trang thuộc Bài 12 | `AdminFormLoginTest`; đảo thứ tự hai chain thì đỏ |
