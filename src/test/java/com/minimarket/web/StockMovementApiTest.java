@@ -113,7 +113,7 @@ class StockMovementApiTest {
         products.deleteById(id);
 
         assertProblem(move(type, id, 1), 404)
-                .andExpect(jsonPath("$.title").value("Product Not Found"))
+                .andExpect(jsonPath("$.title").value("Không tìm thấy sản phẩm"))
                 .andExpect(jsonPath("$.detail").value("Không tìm thấy hàng có id = " + id));
     }
 

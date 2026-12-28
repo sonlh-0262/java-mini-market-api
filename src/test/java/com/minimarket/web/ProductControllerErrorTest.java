@@ -60,7 +60,7 @@ class ProductControllerErrorTest {
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/product-not-found"))
-                .andExpect(jsonPath("$.title").value("Product Not Found"))
+                .andExpect(jsonPath("$.title").value("Không tìm thấy sản phẩm"))
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.detail").value("Không tìm thấy hàng có id = 999"))
                 .andExpect(jsonPath("$.instance").value("/api/products/999"));

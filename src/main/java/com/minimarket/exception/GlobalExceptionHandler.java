@@ -1,6 +1,7 @@
 package com.minimarket.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.hibernate.exception.ConstraintViolationException;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -44,7 +46,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
-        ex.getFieldErrors().forEach(error -> errors.putIfAbsent(error.getField(), message(error)));
+        ex.getFieldErrors().stream()
+                .sorted(Comparator.comparing(FieldError::getField).thenComparing(FieldError::getCode))
+                .forEach(error -> errors.putIfAbsent(error.getField(), message(error)));
         return handleExceptionInternal(ex, validationProblem(ex, errors), headers, status, request);
     }
 
@@ -86,7 +90,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleProductNotFound(ProductNotFoundException ex) {
         ProblemDetail problem = problem(HttpStatus.NOT_FOUND, ex);
         problem.setType(ProblemTypes.PRODUCT_NOT_FOUND);
-        problem.setTitle("Product Not Found");
+        problem.setTitle(message(new BusinessException("product.id.not-found.title")));
         return problem;
     }
 
@@ -134,8 +138,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ex instanceof OptimisticLockingFailureException ? "data.conflict" : null;
     }
 
-    private ProblemDetail validationProblem(ErrorResponse ex, Map<String, String> errors) {
-        return withErrors(ex.updateAndGetBody(getMessageSource(), LocaleContextHolder.getLocale()), errors);
+    private static ProblemDetail validationProblem(ErrorResponse ex, Map<String, String> errors) {
+        ProblemDetail problem = ex.getBody();
+        problem.setDetail(String.join("; ", errors.values()));
+        return withErrors(problem, errors);
     }
 
     private static ProblemDetail withErrors(ProblemDetail problem, Map<String, String> errors) {

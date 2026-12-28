@@ -171,9 +171,9 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
 - `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
-- Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi được Spring nối bằng `, and `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
+- Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
 - Mọi lỗi có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
-- Lỗi thiếu hàng theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
+- Lỗi thiếu hàng và lỗi không tìm thấy sản phẩm theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
 - `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu nhập, xuất chưa được lưu, sẽ thêm ở Bài 11 cùng transaction với tồn kho.
 
 ## Hợp tác với AI
@@ -278,3 +278,4 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 4: `timestamp` cho mọi lỗi | Đặt ở một `ResponseBodyAdvice` thay vì từng handler | Chấp nhận | Handler mới không thể quên | `assertProblem` trong `ProductApiTest`, `StockMovementApiTest` |
 | Bài 4: `messages_en.properties` | Thêm `spring.web.locale: vi`; audit và log luôn dùng tiếng Việt | Chấp nhận có chỉnh | Không có mặc định thì request thiếu `Accept-Language` nhận ngôn ngữ của máy chủ, và nội dung audit đổi theo client | `StockMovementApiTest`, `ErrorMessageResolverTest` |
 | Bài 5: `ProductControllerErrorTest` | Chuyển các test lỗi đang có trong `ProductControllerTest` sang đây rồi bổ sung; lỗi 409 thiếu hàng test ở `StockMovementControllerTest` (đề gọi là `InventoryController`) | Chấp nhận có chỉnh | Không lặp test ở hai file; `spring-boot-starter-webmvc-test` đã có từ Bài 7 | Xóa handler của `ProductNotFoundException` thì test 404 đỏ |
+| Review PR #5: `title` 404 viết cứng, `detail` nối bằng `, and `, câu lỗi đổi theo từng request | Lấy `title` từ `messages.properties`, nối bằng `; `, sắp lỗi theo trường rồi theo mã ràng buộc | Chấp nhận có chỉnh | Thêm cả `detail` 404 bản tiếng Anh, nếu không client `en` nhận `title` tiếng Anh và `detail` tiếng Việt | `ProductApiTest.fieldBreakingTwoConstraintsAlwaysHasSameError` chạy 20 lần, đỏ trên code cũ |

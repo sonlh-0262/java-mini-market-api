@@ -35,6 +35,7 @@ import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -116,6 +117,15 @@ class ProductApiTest {
         assertProductNotFound(mvc.perform(delete("/api/products/{id}", unknownId).header("If-Match", "\"0\"")), unknownId);
         assertProductNotFound(send(put("/api/products/{id}", unknownId).header("If-Match", "\"0\""),
                 food("TP090", "32000")), unknownId);
+    }
+
+    @Test
+    void englishClientGetsEnglishNotFoundProblem() throws Exception {
+        long unknownId = deletedId();
+
+        assertProblem(mvc.perform(get("/api/products/{id}", unknownId).header("Accept-Language", "en")), 404)
+                .andExpect(jsonPath("$.title").value("Product Not Found"))
+                .andExpect(jsonPath("$.detail").value("Product with id = " + unknownId + " was not found"));
     }
 
     @ParameterizedTest
@@ -231,6 +241,7 @@ class ProductApiTest {
     @Test
     void everyInvalidParameterHasItsOwnError() throws Exception {
         assertProblem(mvc.perform(get("/api/products?page=-1&size=500")), 400)
+                .andExpect(jsonPath("$.detail").value("page phải >= 0; size phải <= 100"))
                 .andExpect(jsonPath("$.errors.length()").value(2))
                 .andExpect(jsonPath("$.errors.page").value("page phải >= 0"))
                 .andExpect(jsonPath("$.errors.size").value("size phải <= 100"));
@@ -248,12 +259,24 @@ class ProductApiTest {
         for (MockHttpServletRequestBuilder request : List.of(post("/api/products"),
                 putCurrent(fixture.productId("TP001")))) {
             assertProblem(send(request, body), 400)
+                    .andExpect(jsonPath("$.detail").value(
+                            "Mã hàng gồm TP, SS hoặc DM và 3 chữ số, ví dụ TP001; price phải > 0"))
                     .andExpect(jsonPath("$.errors.length()").value(2))
                     .andExpect(jsonPath("$.errors.code").value("Mã hàng gồm TP, SS hoặc DM và 3 chữ số, ví dụ TP001"))
                     .andExpect(jsonPath("$.errors.price").value("price phải > 0"));
         }
 
         assertUnchanged();
+    }
+
+    @RepeatedTest(20)
+    void fieldBreakingTwoConstraintsAlwaysHasSameError() throws Exception {
+        String body = food("TP090", "-0.001").replace("Mì Hảo Hảo", " ".repeat(101));
+
+        assertProblem(send(post("/api/products"), body), 400)
+                .andExpect(jsonPath("$.errors.name").value("name không được để trống"))
+                .andExpect(jsonPath("$.errors.price").value(
+                        "price có tối đa 10 chữ số phần nguyên và 2 chữ số thập phân"));
     }
 
     @ParameterizedTest
@@ -645,7 +668,7 @@ class ProductApiTest {
     private static void assertProductNotFound(ResultActions result, long id) throws Exception {
         assertProblem(result, 404)
                 .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/product-not-found"))
-                .andExpect(jsonPath("$.title").value("Product Not Found"))
+                .andExpect(jsonPath("$.title").value("Không tìm thấy sản phẩm"))
                 .andExpect(jsonPath("$.detail").value("Không tìm thấy hàng có id = " + id))
                 .andExpect(jsonPath("$.instance").value("/api/products/" + id));
     }
