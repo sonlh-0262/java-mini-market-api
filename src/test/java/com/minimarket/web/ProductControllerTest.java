@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.minimarket.config.SecurityConfig;
 import com.minimarket.dto.ProductResponse;
 import com.minimarket.entity.ProductType;
 import com.minimarket.exception.ErrorMessageResolver;
@@ -22,13 +23,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(ProductController.class)
 @ActiveProfiles("test")
-@Import(ErrorMessageResolver.class)
+@Import({ErrorMessageResolver.class, SecurityConfig.class})
+@WithMockUser(roles = "ADMIN")
 class ProductControllerTest {
 
     private static final ProductResponse NOODLES = new ProductResponse(4L, "TP090", "Mì Hảo Hảo",

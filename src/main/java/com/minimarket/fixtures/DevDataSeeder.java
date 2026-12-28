@@ -1,11 +1,14 @@
 package com.minimarket.fixtures;
 
+import com.minimarket.entity.AppUser;
 import com.minimarket.entity.Category;
 import com.minimarket.entity.Crockery;
 import com.minimarket.entity.Electronics;
 import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
+import com.minimarket.entity.Role;
 import com.minimarket.entity.Supplier;
+import com.minimarket.repository.AppUserRepository;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.SupplierRepository;
@@ -18,6 +21,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -29,12 +33,17 @@ public class DevDataSeeder implements CommandLineRunner {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final SupplierRepository supplierRepository;
+    private final AppUserRepository appUserRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public DevDataSeeder(ProductRepository productRepository, CategoryRepository categoryRepository,
-                         SupplierRepository supplierRepository) {
+                         SupplierRepository supplierRepository, AppUserRepository appUserRepository,
+                         PasswordEncoder passwordEncoder) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.supplierRepository = supplierRepository;
+        this.appUserRepository = appUserRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -42,6 +51,8 @@ public class DevDataSeeder implements CommandLineRunner {
         productRepository.saveAll(sampleProducts().stream()
                 .filter(product -> !productRepository.existsByCode(product.getCode()))
                 .toList());
+        seedUser("admin", "Admin@123", Role.ADMIN);
+        seedUser("staff", "Staff@123", Role.STAFF);
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -78,6 +89,12 @@ public class DevDataSeeder implements CommandLineRunner {
                 new Electronics("DM001", "Nồi cơm điện", 2, new BigDecimal("1290000"), electronics, 12, 0.7),
                 new Electronics("DM002", "Ấm siêu tốc", 15, new BigDecimal("450000"), electronics, 12, 1.8),
                 new Electronics("DM003", "Quạt điện", 7, new BigDecimal("650000"), electronics, 24, 0.05));
+    }
+
+    private void seedUser(String username, String password, Role role) {
+        if (appUserRepository.findByUsername(username).isEmpty()) {
+            appUserRepository.save(new AppUser(username, passwordEncoder.encode(password), role));
+        }
     }
 
     private Category category(String name) {

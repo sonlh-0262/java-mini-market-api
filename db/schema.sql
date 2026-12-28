@@ -46,6 +46,14 @@ create table products (
     foreign key (supplier_id) references suppliers (id)
 );
 
+create table app_user (
+    id bigint not null auto_increment primary key,
+    username varchar(50) not null unique,
+    password varchar(100) not null,
+    role enum('ADMIN', 'STAFF') not null,
+    enabled bit not null
+);
+
 create table shedlock (
     name varchar(64) not null primary key,
     lock_until timestamp(3) not null,

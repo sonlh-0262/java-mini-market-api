@@ -16,6 +16,7 @@ M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` ch
 M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
 M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
 M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, mã loại lỗi (`type`), câu lỗi thiếu hàng theo ngôn ngữ, `POST /api/stock-movements`.
+M4 (Bài 10): đăng nhập bằng HTTP Basic, tài khoản trong bảng `app_user`, phân quyền `ADMIN`/`STAFF`.
 
 ## Cách chạy
 
@@ -59,7 +60,7 @@ Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đ
 
 | Profile | Cơ sở dữ liệu | Schema | Dữ liệu mẫu |
 |---|---|---|---|
-| `dev` | MySQL trong Docker | `update` | 12 sản phẩm |
+| `dev` | MySQL trong Docker | `update` | 12 sản phẩm, 2 tài khoản |
 | `test` | H2 trong bộ nhớ | `create-drop` | Không |
 | `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | `validate`, bảng phải có sẵn | Không |
 
@@ -117,7 +118,22 @@ docker compose exec -e MYSQL_PWD=<password> db mysql -uminimarket_app -e "alter 
 docker compose up -d --force-recreate --no-deps api
 ```
 
-Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` và `/actuator/info`.
+`prod` không có sẵn tài khoản. Tạo hash BCrypt cho mật khẩu của `ADMIN` đầu tiên, rồi mở `mysql` trong container:
+
+```bash
+docker run --rm httpd:2.4-alpine htpasswd -nbBC 10 admin '<admin-password>'
+docker compose exec -e MYSQL_PWD=<password> db mysql -uminimarket_app minimarket
+```
+
+Chạy câu sau tại dấu nhắc `mysql>`, `<hash>` là phần sau `admin:` của lệnh đầu:
+
+```sql
+insert into app_user (username, password, role, enabled) values ('admin', '<hash>', 'ADMIN', 1);
+```
+
+DB `prod` tạo trước Bài 10 thì ứng dụng dừng vì thiếu bảng `app_user`: chạy câu `create table app_user` trong [db/schema.sql](db/schema.sql) một lần.
+
+Kiểm tra ứng dụng: `curl -u admin:Admin@123 http://localhost:8080/actuator/health`.
 
 Cảnh báo tồn thấp có hai công tắc riêng, dùng chung ngưỡng `minimarket.stock.low-threshold`:
 
@@ -139,7 +155,7 @@ Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket
 
 VAT phải từ 0 đến 1, ngưỡng phải từ 0; giá trị sai làm ứng dụng dừng khi khởi động.
 
-Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 3. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
+Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Hai tài khoản `admin`/`Admin@123` (`ADMIN`) và `staff`/`Staff@123` (`STAFF`) cũng được tạo nếu chưa có, chỉ dùng cho `dev`. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 3. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
 
 ```bash
 docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "drop database if exists minimarket; create database minimarket character set utf8mb4 collate utf8mb4_0900_ai_ci"
@@ -166,6 +182,9 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
 | `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
 | `POST /api/stock-movements` | 200, tồn trước và sau | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
+| `GET /api/me` | 200, `username` và `authorities` của người đang đăng nhập | |
+
+Mọi request phải gửi tài khoản bằng HTTP Basic, ví dụ `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm `WWW-Authenticate: Basic`.
 
 - `page` từ 0; `size` mặc định 20, từ 1 đến 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
@@ -279,3 +298,10 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 4: `messages_en.properties` | Thêm `spring.web.locale: vi`; audit và log luôn dùng tiếng Việt | Chấp nhận có chỉnh | Không có mặc định thì request thiếu `Accept-Language` nhận ngôn ngữ của máy chủ, và nội dung audit đổi theo client | `StockMovementApiTest`, `ErrorMessageResolverTest` |
 | Bài 5: `ProductControllerErrorTest` | Chuyển các test lỗi đang có trong `ProductControllerTest` sang đây rồi bổ sung; lỗi 409 thiếu hàng test ở `StockMovementControllerTest` (đề gọi là `InventoryController`) | Chấp nhận có chỉnh | Không lặp test ở hai file; `spring-boot-starter-webmvc-test` đã có từ Bài 7 | Xóa handler của `ProductNotFoundException` thì test 404 đỏ |
 | Review PR #5: `title` 404 viết cứng, `detail` nối bằng `, and `, câu lỗi đổi theo từng request | Lấy `title` từ `messages.properties`, nối bằng `; `, sắp lỗi theo trường rồi theo mã ràng buộc | Chấp nhận có chỉnh | Thêm cả `detail` 404 bản tiếng Anh, nếu không client `en` nhận `title` tiếng Anh và `detail` tiếng Việt | `ProductApiTest.fieldBreakingTwoConstraintsAlwaysHasSameError` chạy 20 lần, đỏ trên code cũ |
+
+### Milestone M4 — Bài 10 (Security)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: tài khoản mẫu | Thêm vào `DevDataSeeder`, tạo theo từng `username` còn thiếu | Chấp nhận có chỉnh | Đề nêu một `CommandLineRunner` riêng; repo chỉ giữ một cơ chế seed. Kiểm từng tài khoản nên bảng đã có `admin` vẫn được bổ sung `staff` | `DevDataSeederTest.seedAddsMissingUsersAndKeepsChangedPassword` |
+| Bài 1: `GET /api/me` | Trả DTO `CurrentUserResponse` thay cho `Map` chứa `GrantedAuthority` | Chấp nhận | Không lộ cấu trúc của Spring Security. Security 7 thêm `FACTOR_PASSWORD` vào `authorities` khi đăng nhập bằng mật khẩu | `SecurityApiTest` |

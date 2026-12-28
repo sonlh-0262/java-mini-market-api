@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.minimarket.config.SecurityConfig;
 import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.exception.InsufficientStockException;
 import com.minimarket.service.StockMovementService;
@@ -18,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -25,7 +27,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(StockMovementController.class)
 @ActiveProfiles("test")
-@Import(ErrorMessageResolver.class)
+@Import({ErrorMessageResolver.class, SecurityConfig.class})
+@WithMockUser(roles = "ADMIN")
 class StockMovementControllerTest {
 
     private static final String BODY = """
