@@ -1,7 +1,9 @@
 package com.minimarket.web;
 
 import com.minimarket.dto.ProductResponse;
+import com.minimarket.service.ProductService;
 import com.minimarket.service.ReportService;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.data.domain.PageRequest;
@@ -25,7 +27,8 @@ public class ReportController {
 
     @GetMapping("/low-stock")
     public PagedModel<ProductResponse> lowStock(@RequestParam(defaultValue = "0") @PositiveOrZero int page,
-                                                @RequestParam(defaultValue = "20") @Positive int size,
+                                                @RequestParam(defaultValue = "20")
+                                                @Positive @Max(ProductService.MAX_PAGE_SIZE) int size,
                                                 @SortDefault("quantity") Sort sort) {
         return new PagedModel<>(reportService.lowStock(PageRequest.of(page, size, sort)));
     }

@@ -1,6 +1,7 @@
 package com.minimarket.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
@@ -34,6 +35,7 @@ import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -110,9 +112,20 @@ class ProductApiTest {
     void unknownIdReturns404() throws Exception {
         long unknownId = deletedId();
 
-        assertProblem(mvc.perform(get("/api/products/{id}", unknownId)), 404);
-        assertProblem(mvc.perform(delete("/api/products/{id}", unknownId)), 404);
-        assertProblem(send(put("/api/products/{id}", unknownId).header("If-Match", "\"0\""), food("TP090", "32000")), 404);
+        assertProductNotFound(mvc.perform(get("/api/products/{id}", unknownId)), unknownId);
+        assertProductNotFound(mvc.perform(delete("/api/products/{id}", unknownId)), unknownId);
+        assertProductNotFound(mvc.perform(delete("/api/products/{id}", unknownId).header("If-Match", "\"0\"")), unknownId);
+        assertProductNotFound(send(put("/api/products/{id}", unknownId).header("If-Match", "\"0\""),
+                food("TP090", "32000")), unknownId);
+    }
+
+    @Test
+    void englishClientGetsEnglishNotFoundProblem() throws Exception {
+        long unknownId = deletedId();
+
+        assertProblem(mvc.perform(get("/api/products/{id}", unknownId).header("Accept-Language", "en")), 404)
+                .andExpect(jsonPath("$.title").value("Product Not Found"))
+                .andExpect(jsonPath("$.detail").value("Product with id = " + unknownId + " was not found"));
     }
 
     @ParameterizedTest
@@ -127,6 +140,14 @@ class ProductApiTest {
         mvc.perform(get("/api/products").param("type", type).param("q", keyword))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].code", contains(expectedCode)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Type, FOOD", "Type, event", "Q, xyz"})
+    void listIgnoresHeadersNamedLikeFilters(String header, String value) throws Exception {
+        mvc.perform(get("/api/products").header(header, value))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(3));
     }
 
     @ParameterizedTest
@@ -152,6 +173,7 @@ class ProductApiTest {
             "size=abc, Giá trị của size không hợp lệ",
             "page=-1, page phải >= 0",
             "size=0, size phải > 0",
+            "size=101, size phải <= 100",
             "sort=abc, Không hỗ trợ sắp xếp theo abc"
     })
     void invalidParameterIsNamedInDetail(String query, String detail) throws Exception {
@@ -162,7 +184,8 @@ class ProductApiTest {
     @Test
     void nonNumericIdReturns400() throws Exception {
         assertProblem(mvc.perform(get("/api/products/abc")), 400)
-                .andExpect(jsonPath("$.detail").value("Giá trị của id không hợp lệ"));
+                .andExpect(jsonPath("$.detail").value("Giá trị của id không hợp lệ"))
+                .andExpect(jsonPath("$.errors.id").value("Giá trị của id không hợp lệ"));
     }
 
     @Test
@@ -209,10 +232,51 @@ class ProductApiTest {
     }
 
     @Test
-    void pageSizeIsCappedAt100() throws Exception {
-        mvc.perform(get("/api/products?size=100000"))
+    void pageSizeUpTo100IsAccepted() throws Exception {
+        mvc.perform(get("/api/products?size=100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.size").value(100));
+    }
+
+    @Test
+    void everyInvalidParameterHasItsOwnError() throws Exception {
+        assertProblem(mvc.perform(get("/api/products?page=-1&size=500")), 400)
+                .andExpect(jsonPath("$.detail").value("page phải >= 0; size phải <= 100"))
+                .andExpect(jsonPath("$.errors.length()").value(2))
+                .andExpect(jsonPath("$.errors.page").value("page phải >= 0"))
+                .andExpect(jsonPath("$.errors.size").value("size phải <= 100"));
+        assertProblem(mvc.perform(get("/api/products?type=TOY")), 400)
+                .andExpect(jsonPath("$.errors.type").value("Giá trị của type không hợp lệ"));
+        assertProblem(mvc.perform(get("/api/products?page=abc")), 400)
+                .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/validation"))
+                .andExpect(jsonPath("$.errors.page").value("Giá trị của page không hợp lệ"));
+    }
+
+    @Test
+    void everyInvalidFieldHasItsOwnError() throws Exception {
+        String body = food("tp1", "-5000");
+
+        for (MockHttpServletRequestBuilder request : List.of(post("/api/products"),
+                putCurrent(fixture.productId("TP001")))) {
+            assertProblem(send(request, body), 400)
+                    .andExpect(jsonPath("$.detail").value(
+                            "Mã hàng gồm TP, SS hoặc DM và 3 chữ số, ví dụ TP001; price phải > 0"))
+                    .andExpect(jsonPath("$.errors.length()").value(2))
+                    .andExpect(jsonPath("$.errors.code").value("Mã hàng gồm TP, SS hoặc DM và 3 chữ số, ví dụ TP001"))
+                    .andExpect(jsonPath("$.errors.price").value("price phải > 0"));
+        }
+
+        assertUnchanged();
+    }
+
+    @RepeatedTest(20)
+    void fieldBreakingTwoConstraintsAlwaysHasSameError() throws Exception {
+        String body = food("TP090", "-0.001").replace("Mì Hảo Hảo", " ".repeat(101));
+
+        assertProblem(send(post("/api/products"), body), 400)
+                .andExpect(jsonPath("$.errors.name").value("name không được để trống"))
+                .andExpect(jsonPath("$.errors.price").value(
+                        "price có tối đa 10 chữ số phần nguyên và 2 chữ số thập phân"));
     }
 
     @ParameterizedTest
@@ -422,7 +486,7 @@ class ProductApiTest {
     @ValueSource(strings = {"TP001", "tp001", " TP001 "})
     void duplicateCodeReturns409(String code) throws Exception {
         assertProblem(send(post("/api/products"), food(code, "1000")), 409)
-                .andExpect(jsonPath("$.detail", containsString("TP001")));
+                .andExpect(jsonPath("$.detail").value("Mã sản phẩm TP001 đã tồn tại"));
 
         assertUnchanged();
     }
@@ -479,6 +543,8 @@ class ProductApiTest {
             "\"quantity\":100      | \"quantity\":-1       | quantity phải >= 0",
             "\"price\":4500        | \"price\":0           | price phải > 0",
             "\"price\":4500        | \"price\":12345678901 | price có tối đa 10 chữ số phần nguyên và 2 chữ số thập phân",
+            "\"TP090\"             | null                  | code không được để trống",
+            "\"TP090\"             | \"   \"               | Mã hàng gồm TP, SS hoặc DM và 3 chữ số, ví dụ TP001",
             "\"FOOD\"              | null                  | type không được để trống",
             "\"Mì Hảo Hảo\"        | \"   \"               | name không được để trống",
             "\"FOOD\"              | \"TOY\"               | Không đọc được nội dung gửi lên, hãy kiểm tra cú pháp JSON và kiểu dữ liệu"
@@ -503,7 +569,33 @@ class ProductApiTest {
     @Test
     void wrongContentTypeReturns415() throws Exception {
         assertProblem(mvc.perform(post("/api/products").contentType(MediaType.TEXT_PLAIN)
-                .content(food("TP090", "4500"))), 415);
+                .content(food("TP090", "4500"))), 415)
+                .andExpect(jsonPath("$.detail").value("Không hỗ trợ kiểu nội dung text/plain;charset=UTF-8"));
+
+        assertUnchanged();
+    }
+
+    @Test
+    void brokenJsonReturns400() throws Exception {
+        assertProblem(send(post("/api/products"), "{\"code\":"), 400)
+                .andExpect(jsonPath("$.detail").value(
+                        "Không đọc được nội dung gửi lên, hãy kiểm tra cú pháp JSON và kiểu dữ liệu"));
+
+        assertUnchanged();
+    }
+
+    @Test
+    void unknownUrlReturns404Problem() throws Exception {
+        assertProblem(mvc.perform(get("/api/khong-ton-tai")), 404)
+                .andExpect(jsonPath("$.detail").value("Không tìm thấy đường dẫn này"))
+                .andExpect(jsonPath("$.instance").value("/api/khong-ton-tai"));
+    }
+
+    @Test
+    void wrongMethodReturns405WithAllow() throws Exception {
+        assertProblem(send(put("/api/products"), food("TP090", "4500")), 405)
+                .andExpect(header().string("Allow", allOf(containsString("GET"), containsString("POST"))))
+                .andExpect(jsonPath("$.detail").value("Đường dẫn này không hỗ trợ phương thức PUT"));
 
         assertUnchanged();
     }
@@ -569,7 +661,16 @@ class ProductApiTest {
     private static ResultActions assertProblem(ResultActions result, int status) throws Exception {
         return result.andExpect(status().is(status))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(status));
+                .andExpect(jsonPath("$.status").value(status))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    private static void assertProductNotFound(ResultActions result, long id) throws Exception {
+        assertProblem(result, 404)
+                .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/product-not-found"))
+                .andExpect(jsonPath("$.title").value("Không tìm thấy sản phẩm"))
+                .andExpect(jsonPath("$.detail").value("Không tìm thấy hàng có id = " + id))
+                .andExpect(jsonPath("$.instance").value("/api/products/" + id));
     }
 
     private void assertUnchanged() {

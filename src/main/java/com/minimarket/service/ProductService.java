@@ -16,6 +16,7 @@ import com.minimarket.entity.Supplier;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ConflictException;
 import com.minimarket.exception.NotFoundException;
+import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.FoodRepository;
 import com.minimarket.repository.ProductRepository;
@@ -37,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProductService {
 
-    static final int MAX_PAGE_SIZE = 100;
+    public static final int MAX_PAGE_SIZE = 100;
     static final Set<String> SORT_FIELDS = Set.of("code", "name", "price", "quantity");
 
     private final ProductRepository productRepository;
@@ -148,7 +149,7 @@ public class ProductService {
     @Transactional
     public void delete(Long id) {
         if (productRepository.removeById(id) == 0) {
-            throw new NotFoundException("product.not-found", id.toString());
+            throw new ProductNotFoundException(id);
         }
     }
 
@@ -199,9 +200,9 @@ public class ProductService {
         return ProductResponse.from(product, vat.rateFor(product.getType()));
     }
 
-    private Product getById(Long id) {
+    public Product getById(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("product.not-found", id.toString()));
+                .orElseThrow(() -> new ProductNotFoundException(id));
     }
 
     private Category category(Long id) {

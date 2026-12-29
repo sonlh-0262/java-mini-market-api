@@ -19,6 +19,8 @@ class ProfileConfigTest {
 
     @Test
     void noDatabaseIsConfiguredWhenNoProfileIsActive() {
+        assumeThat(System.getenv("SPRING_PROFILES_ACTIVE")).isNull();
+
         runner.withSystemProperties("DB_URL=jdbc:mysql://db/shop", "DB_USERNAME=app", "DB_PASSWORD=from-env")
                 .run(context -> {
                     Environment env = context.getEnvironment();

@@ -16,6 +16,7 @@ import com.minimarket.repository.SupplierRepository;
 import com.minimarket.service.InventoryService;
 import com.minimarket.service.ProductService;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import org.aspectj.lang.annotation.AfterThrowing;
 import org.aspectj.lang.annotation.Aspect;
@@ -77,7 +78,7 @@ class AspectBehaviorTest {
 
         assertEquals("inventory.stock.insufficient", ex.getKey());
         assertEquals("Không đủ tồn kho SS001: còn 60, yêu cầu 100",
-                ctx.getBean(ErrorMessageResolver.class).resolve(ex));
+                ctx.getBean(ErrorMessageResolver.class).resolve(ex, Locale.ROOT));
         assertEquals(60, productService.getByCode("SS001").getQuantity());
         assertEquals(1, counter.calls);
     }
