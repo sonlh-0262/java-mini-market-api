@@ -200,12 +200,12 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `GET /api/reports/vat` | 200, tiền VAT của hàng tồn: `byType` theo loại, `total` | |
 | `GET /api/orders/{id}` | 200, `id` và `createdBy` | 403 đơn của người khác, 404 |
 | `POST /api/auth/login` | 200, `accessToken`, `tokenType`, `expiresIn` (giây) | 400, 401 sai tài khoản, 415 |
-| `GET /api/me` | 200, `username` và `authorities` của người đang đăng nhập | |
+| `GET /api/me` | 200, `username` và `authorities` (chỉ gồm `ROLE_*`) của người đang đăng nhập | |
 
 Mỗi request đăng nhập bằng một trong hai cách, sai quyền trả 403:
 
 - **HTTP Basic:** `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm hai header `WWW-Authenticate`: `Basic` và `Bearer`.
-- **JWT:** gửi `{"username":"staff","password":"Staff@123"}` tới `POST /api/auth/login`, rồi gửi `Authorization: Bearer <accessToken>`. Token sai hoặc hết hạn trả 401 kèm `WWW-Authenticate: Bearer error="invalid_token"`. Không gửi token cũ khi gọi `/api/auth/login`: token hỏng bị từ chối trước khi kiểm mật khẩu.
+- **JWT:** gửi `{"username":"staff","password":"Staff@123"}` tới `POST /api/auth/login`, rồi gửi `Authorization: Bearer <accessToken>`. Token sai hoặc hết hạn trả 401 kèm `WWW-Authenticate: Bearer error="invalid_token"`. Các đường dẫn công khai (`/api/auth/login`, `/actuator/health`) bỏ qua token gửi kèm, nên token cũ không chặn việc đăng nhập lại.
 
 Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản chỉ có tác dụng khi token hết hạn. Đổi `JWT_SECRET` làm mọi token đang dùng mất hiệu lực. Chưa giới hạn số lần đăng nhập sai, nên cần chặn ở proxy trước khi mở `prod` ra ngoài.
 
@@ -347,7 +347,7 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
 |---|---|---|---|---|
 | Bài 1: tài khoản mẫu | Thêm vào `DevDataSeeder`, tạo theo từng `username` còn thiếu | Chấp nhận có chỉnh | Đề nêu một `CommandLineRunner` riêng; repo chỉ giữ một cơ chế seed. Kiểm từng tài khoản nên bảng đã có `admin` vẫn được bổ sung `staff` | `DevDataSeederTest.seedAddsMissingUsersAndKeepsChangedPassword` |
-| Bài 1: `GET /api/me` | Trả DTO `CurrentUserResponse` thay cho `Map` chứa `GrantedAuthority` | Chấp nhận | Không lộ cấu trúc của Spring Security. Security 7 thêm `FACTOR_PASSWORD` vào `authorities` khi đăng nhập bằng mật khẩu | `SecurityApiTest` |
+| Bài 1: `GET /api/me` | Trả DTO `CurrentUserResponse` thay cho `Map` chứa `GrantedAuthority` | Chấp nhận | Không lộ cấu trúc của Spring Security. Security 7 tự thêm `FACTOR_*` theo cách đăng nhập, phần này được lọc bỏ sau review PR #6 | `SecurityApiTest` |
 | Bài 2: URL ngoài ma trận | `anyRequest().denyAll()`; riêng `/actuator/**` cho `ADMIN` | Chấp nhận có chỉnh | Cấu hình mẫu chặn luôn `/actuator/info` đang dùng. Không khai `/api/suppliers`, `/api/users` vì chưa có endpoint | `SecurityApiTest.roleMatrix` |
 | Bài 2: `GET /api/reports/vat` | `ReportService.vatReport` cộng `vatOf` của từng sản phẩm theo loại | Chấp nhận có chỉnh | Đề đặt trong `InventoryService`; phép tính và làm tròn VAT đã nằm ở `ReportService` | `ReportApiTest.vatIsTotalledByType` |
 | Bài 2: tắt CSRF | Tắt cho API, ghi lý do ở mục API | Chấp nhận | `STATELESS` không đủ để bỏ CSRF vì trình duyệt nhớ tài khoản Basic; phần chặn là preflight CORS và 415 | `ProductApiTest.wrongContentTypeReturns415` |
@@ -365,3 +365,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 5: `/admin/**` | Thêm chain riêng dùng form login và CSRF, chưa có trang | Chấp nhận | Đề yêu cầu kiểm API không bị chuyển hướng và `/admin/**` giữ CSRF; trang thuộc Bài 12 | `AdminFormLoginTest`; đảo thứ tự hai chain thì đỏ |
 | Tự review Bài 5: DB lỗi lúc đăng nhập bằng form | Ném tiếp `AuthenticationServiceException`, trả 500 thay vì "Invalid credentials" | Chấp nhận | Cùng lỗi đã sửa cho HTTP Basic và JWT | `LoginOutageTest`, `AdminFormLoginTest.wrongPasswordShowsErrorOnForm` |
 | Review PR #5: lỗi 400 thiếu `errors` | `InvalidFieldException` mang tên trường cho `sort`, `page` quá lớn, ngày, `categoryId`, `supplierId` | Chấp nhận | Client dựa vào `errors` để báo đúng ô nhập sai | `ProductApiTest`: `invalidParameterIsNamedInDetail`, `invalidBodyValueNamesField` |
+| Review PR #6: token cũ chặn đăng nhập lại | `BearerTokenResolver` bỏ qua token ở đường dẫn công khai, dùng chung matcher với `permitAll` | Chấp nhận | Frontend tự gắn token vào mọi request vẫn đăng nhập lại được | `JwtApiTest.oldTokenDoesNotBlockPublicEndpoints`, đỏ trên code cũ |
+| Review PR #6: `/api/me` khác nhau theo cách đăng nhập | Chỉ trả `ROLE_*`, dùng chung `AuthService.roleAuthorities` với token | Chấp nhận | Client nhận cùng một JSON với HTTP Basic và JWT | `SecurityApiTest.meReturnsLoggedInUser`, `JwtApiTest.meReturnsSameAuthoritiesAsBasicLogin` |

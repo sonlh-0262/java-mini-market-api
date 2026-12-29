@@ -1,6 +1,7 @@
 package com.minimarket.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -158,6 +159,28 @@ class JwtApiTest {
 
         withToken(sign(jwtEncoder, JwtConfig.ISSUER, now.plusSeconds(60))).andExpect(status().isOk());
         assertInvalidToken(sign(jwtEncoder, JwtConfig.ISSUER, now.minusSeconds(1)));
+    }
+
+    @Test
+    void oldTokenDoesNotBlockPublicEndpoints() throws Exception {
+        String expired = "Bearer " + sign(jwtEncoder, JwtConfig.ISSUER, Instant.now().minusSeconds(1));
+
+        mvc.perform(post("/api/auth/login").header("Authorization", expired)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"username":"staff","password":"Staff@123"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+        mvc.perform(get("/actuator/health").header("Authorization", expired))
+                .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"staff, Staff@123, ROLE_STAFF", "admin, Admin@123, ROLE_ADMIN"})
+    void meReturnsSameAuthoritiesAsBasicLogin(String username, String password, String authority) throws Exception {
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token(username, password)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(username))
+                .andExpect(jsonPath("$.authorities", contains(authority)));
     }
 
     @Test

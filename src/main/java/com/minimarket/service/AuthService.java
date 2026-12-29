@@ -46,10 +46,15 @@ public class AuthService {
         return new TokenResponse(token, "Bearer", jwt.ttl().toSeconds());
     }
 
-    private static List<String> roles(Authentication user) {
+    public static List<String> roleAuthorities(Authentication user) {
         return user.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .filter(authority -> authority.startsWith(JwtConfig.ROLE_PREFIX))
+                .toList();
+    }
+
+    private static List<String> roles(Authentication user) {
+        return roleAuthorities(user).stream()
                 .map(authority -> authority.substring(JwtConfig.ROLE_PREFIX.length()))
                 .toList();
     }
