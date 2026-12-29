@@ -1,6 +1,7 @@
 package com.minimarket.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -12,9 +13,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.minimarket.entity.Order;
+import com.minimarket.entity.StockMovement;
+import com.minimarket.entity.StockMovementType;
 import com.minimarket.fixtures.M4StockFixture;
 import com.minimarket.fixtures.M4UserFixture;
 import com.minimarket.repository.OrderRepository;
+import com.minimarket.repository.StockMovementRepository;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
 import java.util.Collections;
@@ -51,6 +55,9 @@ class OrderApiTest {
     private OrderRepository orders;
 
     @Autowired
+    private StockMovementRepository movements;
+
+    @Autowired
     private M4StockFixture stock;
 
     @Autowired
@@ -78,7 +85,9 @@ class OrderApiTest {
                 .andExpect(jsonPath("$.items[*].quantity", contains(2, 5)))
                 .andExpect(jsonPath("$.items[0].price").value(1290000.0))
                 .andExpect(jsonPath("$.items[0].amount").value(2580000.0))
-                .andExpect(jsonPath("$.total").value(2740000.0))
+                .andExpect(jsonPath("$.items[*].vat", contains(258000, 8000)))
+                .andExpect(jsonPath("$.vat").value(266000))
+                .andExpect(jsonPath("$.total").value(3006000.0))
                 .andReturn().getResponse();
 
         assertStock(45, 8);
@@ -89,6 +98,20 @@ class OrderApiTest {
         statistics.clear();
         mvc.perform(get(created.getHeader("Location")).with(user("staff").roles("STAFF")));
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+    }
+
+    @Test
+    void eachItemCreatesOutMovement() throws Exception {
+        place("""
+                {"items":[{"productCode":"TP001","quantity":5},{"productCode":"DM001","quantity":2}]}""")
+                .andExpect(status().isCreated());
+
+        assertThat(movements.findAll())
+                .extracting(StockMovement::getType, m -> m.getProduct().getId(), StockMovement::getQuantity,
+                        StockMovement::getCreatedBy)
+                .containsExactlyInAnyOrder(
+                        tuple(StockMovementType.OUT, stock.productId("DM001"), 2, "staff"),
+                        tuple(StockMovementType.OUT, stock.productId("TP001"), 5, "staff"));
     }
 
     @Test
@@ -234,6 +257,7 @@ class OrderApiTest {
     }
 
     private void assertNothingChanged() {
+        assertThat(movements.count()).isZero();
         assertStock(50, 10);
         assertThat(orders.count()).isZero();
     }

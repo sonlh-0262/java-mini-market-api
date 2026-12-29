@@ -41,8 +41,8 @@ public class Order {
         this.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
     }
 
-    public void addItem(Product product, int quantity, BigDecimal price) {
-        items.add(new OrderItem(this, product, quantity, price));
+    public void addItem(Product product, int quantity, BigDecimal price, BigDecimal vat) {
+        items.add(new OrderItem(this, product, quantity, price, vat));
     }
 
     public Long getId() {
@@ -61,7 +61,11 @@ public class Order {
         return List.copyOf(items);
     }
 
+    public BigDecimal getVat() {
+        return items.stream().map(OrderItem::getVat).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     public BigDecimal getTotal() {
-        return items.stream().map(OrderItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return items.stream().map(OrderItem::getAmount).reduce(getVat(), BigDecimal::add);
     }
 }

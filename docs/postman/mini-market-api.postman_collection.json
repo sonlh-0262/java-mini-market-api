@@ -1052,7 +1052,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"createdBy\", () => pm.expect(pm.response.json().createdBy).to.eql(\"admin\"));"
+              "pm.test(\"createdBy\", () => pm.expect(pm.response.json().createdBy).to.eql(\"admin\"));",
+              "pm.test(\"total gồm VAT\", () => { const o = pm.response.json(); pm.expect(o.total).to.eql(o.items.reduce((s, i) => s + i.amount + i.vat, 0)); });"
             ]
           }
         }

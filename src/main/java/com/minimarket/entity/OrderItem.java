@@ -33,14 +33,18 @@ public class OrderItem {
     @Column(nullable = false, updatable = false, precision = 12, scale = 2)
     private BigDecimal price;
 
+    @Column(nullable = false, updatable = false, precision = 20, scale = 0)
+    private BigDecimal vat;
+
     protected OrderItem() {
     }
 
-    OrderItem(Order order, Product product, int quantity, BigDecimal price) {
+    OrderItem(Order order, Product product, int quantity, BigDecimal price, BigDecimal vat) {
         this.order = order;
         this.product = product;
         this.quantity = quantity;
         this.price = price;
+        this.vat = vat;
     }
 
     public Product getProduct() {
@@ -53,6 +57,10 @@ public class OrderItem {
 
     public BigDecimal getPrice() {
         return price;
+    }
+
+    public BigDecimal getVat() {
+        return vat;
     }
 
     public BigDecimal getAmount() {

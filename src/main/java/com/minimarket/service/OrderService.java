@@ -1,15 +1,19 @@
 package com.minimarket.service;
 
+import com.minimarket.config.VatProperties;
 import com.minimarket.dto.OrderItemRequest;
 import com.minimarket.dto.OrderRequest;
 import com.minimarket.dto.OrderResponse;
 import com.minimarket.entity.Order;
 import com.minimarket.entity.OrderItem;
 import com.minimarket.entity.Product;
+import com.minimarket.entity.StockMovement;
 import com.minimarket.exception.NotFoundException;
 import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.repository.OrderRepository;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.StockMovementRepository;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
@@ -22,14 +26,19 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
+    private final StockMovementRepository movementRepository;
     private final InventoryService inventoryService;
+    private final VatProperties vat;
     private final Clock clock;
 
     public OrderService(OrderRepository orderRepository, ProductRepository productRepository,
-                        InventoryService inventoryService, Clock clock) {
+                        StockMovementRepository movementRepository, InventoryService inventoryService,
+                        VatProperties vat, Clock clock) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
+        this.movementRepository = movementRepository;
         this.inventoryService = inventoryService;
+        this.vat = vat;
         this.clock = clock;
     }
 
@@ -43,7 +52,10 @@ public class OrderService {
             Product product = productRepository.findByCodeForUpdate(item.productCode())
                     .orElseThrow(() -> new ProductNotFoundException(item.productCode()));
             product.decreaseStock(item.quantity());
-            order.addItem(product, item.quantity(), product.getPrice());
+            BigDecimal amount = product.getPrice().multiply(BigDecimal.valueOf(item.quantity()));
+            order.addItem(product, item.quantity(), product.getPrice(), vat.vatOf(product.getType(), amount));
+            movementRepository.save(
+                    StockMovement.out(product, item.quantity(), username, order.getCreatedAt()));
         }
         orderRepository.save(order);
         order.getItems().stream().map(OrderItem::getProduct).distinct().forEach(inventoryService::publishIfLow);

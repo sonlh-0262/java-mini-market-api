@@ -5,7 +5,6 @@ import com.minimarket.dto.VatReport;
 import com.minimarket.entity.Product;
 import com.minimarket.entity.ProductType;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.EnumMap;
 import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
@@ -33,9 +32,8 @@ public class ReportService {
     }
 
     public BigDecimal vatOf(Product product) {
-        return product.getPrice().multiply(BigDecimal.valueOf(product.getQuantity()))
-                .multiply(vat.rateFor(product.getType()))
-                .setScale(0, RoundingMode.HALF_UP);
+        return vat.vatOf(product.getType(),
+                product.getPrice().multiply(BigDecimal.valueOf(product.getQuantity())));
     }
 
     @PreAuthorize("hasRole('ADMIN')")

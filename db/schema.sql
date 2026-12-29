@@ -66,6 +66,7 @@ create table order_items (
     product_id bigint not null,
     quantity int not null,
     price decimal(12, 2) not null,
+    vat decimal(20, 0) not null,
     foreign key (order_id) references orders (id),
     foreign key (product_id) references products (id)
 );
