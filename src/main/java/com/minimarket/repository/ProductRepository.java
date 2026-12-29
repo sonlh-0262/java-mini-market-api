@@ -34,6 +34,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("select p from Product p where p.code = :code")
     Optional<Product> findByCodeForUpdate(@Param("code") String code);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Product p where p.id = :id")
+    Optional<Product> findByIdForUpdate(@Param("id") Long id);
+
     boolean existsByCode(String code);
 
     long countByCategoryName(String categoryName);
@@ -123,19 +127,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     @Modifying(clearAutomatically = true)
     @Query("""
-            update Product p set p.quantity = p.quantity - :qty, p.version = p.version + 1
-            where p.id = :id and p.quantity >= :qty""")
-    int decreaseStockById(@Param("id") Long id, @Param("qty") int qty);
-
-    @Modifying(clearAutomatically = true)
-    @Query("""
             update Product p set p.quantity = p.quantity + :qty, p.version = p.version + 1
             where p.code = :code and p.quantity <= 2147483647 - :qty""")
     int increaseStock(@Param("code") String code, @Param("qty") int qty);
-
-    @Modifying(clearAutomatically = true)
-    @Query("""
-            update Product p set p.quantity = p.quantity + :qty, p.version = p.version + 1
-            where p.id = :id and p.quantity <= 2147483647 - :qty""")
-    int increaseStockById(@Param("id") Long id, @Param("qty") int qty);
 }

@@ -86,6 +86,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler
+    public ProblemDetail handleInvalidInvoice(InvalidInvoiceException ex) {
+        String detail = messageResolver.resolve(ex, LocaleContextHolder.getLocale());
+        return withErrors(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail),
+                Map.of("supplierInvoiceNo", detail));
+    }
+
+    @ExceptionHandler
     public ProblemDetail handleBusiness(BusinessException ex) {
         return problem(HttpStatus.BAD_REQUEST, ex);
     }

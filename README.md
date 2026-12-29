@@ -146,7 +146,7 @@ Chạy câu sau tại dấu nhắc `mysql>`, `<hash>` là phần sau `admin:` c�
 insert into app_user (username, password, role, enabled) values ('admin', '<hash>', 'ADMIN', 1);
 ```
 
-DB `prod` tạo trước Bài 11 thì ứng dụng dừng vì thiếu cột và bảng: chạy câu sau rồi chạy câu `create table order_items` trong [db/schema.sql](db/schema.sql).
+DB `prod` tạo trước Bài 11 thì ứng dụng dừng vì thiếu cột và bảng: chạy câu sau rồi chạy hai câu `create table order_items`, `create table stock_movements` trong [db/schema.sql](db/schema.sql).
 
 ```sql
 alter table orders add column created_at datetime(6) not null;
@@ -203,7 +203,7 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `DELETE /api/products/{id}` | 204 | 404, 409 đang được tham chiếu, 412 `If-Match` đã cũ |
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
 | `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
-| `POST /api/stock-movements` | 200, tồn trước và sau | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
+| `POST /api/stock-movements` | 200, tồn trước và sau | 400 (cả số hóa đơn không hợp lệ), 404 không có sản phẩm, 409 thiếu tồn, 415 |
 | `GET /api/reports/vat` | 200, tiền VAT của hàng tồn: `byType` theo loại, `total` | |
 | `POST /api/orders` | 201 + `Location`, đơn vừa tạo | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
 | `GET /api/orders/{id}` | 200, `id`, `createdBy`, `createdAt`, `items`, `total` | 403 đơn của người khác, 404 |
@@ -244,7 +244,9 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 - Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
 - Mọi lỗi này có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
 - Lỗi thiếu hàng và lỗi không tìm thấy sản phẩm theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
-- `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu nhập, xuất chưa được lưu, sẽ thêm ở Bài 11 cùng transaction với tồn kho.
+- `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu được lưu vào bảng `stock_movements` cùng transaction với tồn kho, kèm người gọi và giờ tạo. Hàng bán qua đơn hàng nằm trong `order_items`, không tạo phiếu xuất.
+- Phiếu nhập có thể gửi thêm `supplierInvoiceNo` (tối đa 50 ký tự, không có ký tự xuống dòng). Số để trống hoặc bắt đầu bằng `ERR` trả 400, không lưu phiếu và không đổi tồn. Phiếu xuất bỏ qua trường này.
+- Sản phẩm đã có phiếu nhập, xuất hoặc đơn hàng thì `DELETE` trả 409.
 
 - `POST /api/orders` nhận `{"items":[{"productCode":"TP001","quantity":5}]}`, từ 1 đến 100 dòng. Thiếu hàng ở bất kỳ dòng nào thì hủy cả đơn (409), tồn kho không đổi. Dòng hàng được xử lý và trả về theo thứ tự mã; `price` là giá lúc đặt, `total` là tổng các dòng, chưa gồm VAT.
 - Hai người đặt cùng một sản phẩm thì người sau chờ người trước xong rồi mới kiểm tồn. Request thua khi CSDL phát hiện deadlock nhận 409 và có thể gửi lại.
@@ -386,3 +388,6 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 1: trừ tồn khi đặt hàng | `Product.decreaseStock` như đề, đọc sản phẩm bằng `findByCodeForUpdate` (`PESSIMISTIC_WRITE`) | Chấp nhận có chỉnh | Mẫu của slide đọc rồi mới kiểm tồn nên hai đơn cùng lúc va nhau. Khóa nằm ở CSDL nên đúng khi chạy nhiều instance | `OrderServiceTest.secondOrderWaitsAndSeesStockLeftByFirst`; bỏ `@Lock` thì đỏ |
 | Bài 1: đơn nhiều dòng | Khóa sản phẩm theo thứ tự mã | Chấp nhận | Hai đơn có cùng sản phẩm nhưng ngược thứ tự sẽ deadlock | `ordersWithItemsInOppositeOrderDoNotDeadlock`; bỏ sắp xếp thì đỏ |
 | Bài 1: cảnh báo tồn thấp | Phát `LowStockEvent` như khi xuất kho, gửi sau commit, mỗi sản phẩm một lần | Chấp nhận | Đơn bị hủy thì không được gửi cảnh báo | `lowStockAlertIsSentOncePerProduct`, `rolledBackOrderSendsNoAlert` |
+| Bài 2: hóa đơn không hợp lệ | `InvalidInvoiceException` là checked exception, khai `rollbackFor` | Chấp nhận | Thiếu `rollbackFor` thì API trả 400 nhưng phiếu và tồn kho vẫn được ghi | `StockMovementInvoiceTest.invalidInvoiceRollsBackMovementAndStock`; bỏ `rollbackFor` thì đỏ |
+| Bài 2: audit khi hóa đơn lỗi | `AuditAspect`, `StockLoggingAspect` bắt `Exception` thay vì `RuntimeException` | Chấp nhận | Bài 2 AOP chỉ có unchecked exception; giữ nguyên thì lần nhập lỗi không có audit | `invalidInvoiceRollsBackMovementAndStock` kiểm bản ghi `FAILED` |
+| Bài 2: nhập, xuất theo `id` | `stockIn`, `stockOut` thay cho `importStock(id)`, `exportStock(id)`; khóa dòng sản phẩm như khi đặt hàng | Chấp nhận | Không giữ hai cách nhập, xuất cùng làm một việc | `StockMovementConcurrencyTest`; bỏ `@Lock` thì đỏ |

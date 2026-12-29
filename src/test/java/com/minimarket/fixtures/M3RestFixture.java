@@ -7,6 +7,7 @@ import com.minimarket.entity.Food;
 import com.minimarket.entity.Supplier;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.StockMovementRepository;
 import com.minimarket.repository.SupplierRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -20,11 +21,14 @@ public class M3RestFixture {
     private final ProductRepository products;
     private final CategoryRepository categories;
     private final SupplierRepository suppliers;
+    private final StockMovementRepository movements;
 
-    public M3RestFixture(ProductRepository products, CategoryRepository categories, SupplierRepository suppliers) {
+    public M3RestFixture(ProductRepository products, CategoryRepository categories, SupplierRepository suppliers,
+                         StockMovementRepository movements) {
         this.products = products;
         this.categories = categories;
         this.suppliers = suppliers;
+        this.movements = movements;
     }
 
     public void load() {
@@ -49,6 +53,7 @@ public class M3RestFixture {
     }
 
     public void clear() {
+        movements.deleteAllInBatch();
         products.deleteAllInBatch();
         suppliers.deleteAllInBatch();
         categories.deleteAllInBatch();

@@ -7,6 +7,7 @@ import com.minimarket.entity.Product;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.OrderRepository;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.StockMovementRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -17,11 +18,14 @@ public class M4StockFixture {
     private final ProductRepository products;
     private final CategoryRepository categories;
     private final OrderRepository orders;
+    private final StockMovementRepository movements;
 
-    public M4StockFixture(ProductRepository products, CategoryRepository categories, OrderRepository orders) {
+    public M4StockFixture(ProductRepository products, CategoryRepository categories, OrderRepository orders,
+                          StockMovementRepository movements) {
         this.products = products;
         this.categories = categories;
         this.orders = orders;
+        this.movements = movements;
     }
 
     public void load() {
@@ -34,6 +38,7 @@ public class M4StockFixture {
 
     public void clear() {
         orders.deleteAll();
+        movements.deleteAllInBatch();
         products.deleteAllInBatch();
         categories.deleteAllInBatch();
     }

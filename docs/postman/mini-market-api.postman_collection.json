@@ -1047,6 +1047,93 @@
       ]
     },
     {
+      "name": "Nhập TP001 với hóa đơn lỗi",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stock-movements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"type\":\"IN\",\"productId\":{{tp001Id}},\"quantity\":30,\"supplierInvoiceNo\":\"ERR-001\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"errors\", () => pm.expect(pm.response.json().errors.supplierInvoiceNo).to.include(\"ERR-001\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nhập DM001 có hóa đơn",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stock-movements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"type\":\"IN\",\"productId\":{{dm001Id}},\"quantity\":1,\"supplierInvoiceNo\":\"HD-001\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"before không đổi sau các lần lỗi\", () => pm.expect(pm.response.json().before).to.eql(pm.collectionVariables.get(\"dm001Quantity\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Xuất lại DM001",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stock-movements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"type\":\"OUT\",\"productId\":{{dm001Id}},\"quantity\":1}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"after\", () => pm.expect(pm.response.json().after).to.eql(pm.collectionVariables.get(\"dm001Quantity\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Đăng nhập JWT bằng staff",
       "request": {
         "auth": {

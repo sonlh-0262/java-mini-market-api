@@ -45,7 +45,7 @@ class StockMovementControllerTest {
 
     @Test
     void insufficientStockReturns409Problem() throws Exception {
-        given(stockMovementService.move(any())).willThrow(new InsufficientStockException("DM001", 5, 2));
+        given(stockMovementService.move(any(), any())).willThrow(new InsufficientStockException("DM001", 5, 2));
 
         send(BODY)
                 .andExpect(status().isConflict())

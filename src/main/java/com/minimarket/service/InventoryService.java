@@ -5,10 +5,15 @@ import com.minimarket.config.StockProperties;
 import com.minimarket.dto.CategoryStockReport;
 import com.minimarket.dto.StockChange;
 import com.minimarket.entity.Product;
+import com.minimarket.entity.StockMovement;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ConflictException;
 import com.minimarket.exception.InsufficientStockException;
+import com.minimarket.exception.InvalidInvoiceException;
+import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.StockMovementRepository;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
@@ -24,17 +29,26 @@ public class InventoryService {
     private final ApplicationEventPublisher events;
     private final StockProperties stockProperties;
     private final StockAlertNotifier notifier;
+    private final StockMovementRepository movementRepository;
+    private final InvoiceVerifier invoiceVerifier;
+    private final Clock clock;
 
     public InventoryService(ProductRepository productRepository,
                             ProductService productService,
                             ApplicationEventPublisher events,
                             StockProperties stockProperties,
-                            StockAlertNotifier notifier) {
+                            StockAlertNotifier notifier,
+                            StockMovementRepository movementRepository,
+                            InvoiceVerifier invoiceVerifier,
+                            Clock clock) {
         this.productRepository = productRepository;
         this.productService = productService;
         this.events = events;
         this.stockProperties = stockProperties;
         this.notifier = notifier;
+        this.movementRepository = movementRepository;
+        this.invoiceVerifier = invoiceVerifier;
+        this.clock = clock;
     }
 
     @Audited(action = "IMPORT")
@@ -47,10 +61,17 @@ public class InventoryService {
 
     @Audited(action = "IMPORT")
     @Transactional
-    public StockChange importStock(Long productId, int qty) {
-        requirePositive(qty, "inventory.import.qty-positive");
-        int updated = productRepository.increaseStockById(productId, qty);
-        return imported(updated, productService.getById(productId), qty);
+    public StockChange stockIn(Long productId, int qty, String username) {
+        return receive(productId, qty, username, null);
+    }
+
+    @Audited(action = "IMPORT")
+    @Transactional(rollbackFor = InvalidInvoiceException.class)
+    public StockChange stockInWithInvoice(Long productId, int qty, String username, String invoiceNo)
+            throws InvalidInvoiceException {
+        StockChange change = receive(productId, qty, username, invoiceNo);
+        invoiceVerifier.verify(invoiceNo);
+        return change;
     }
 
     @Audited(action = "EXPORT")
@@ -63,10 +84,12 @@ public class InventoryService {
 
     @Audited(action = "EXPORT")
     @Transactional
-    public StockChange exportStock(Long productId, int qty) {
-        requirePositive(qty, "inventory.export.qty-positive");
-        int updated = productRepository.decreaseStockById(productId, qty);
-        return exported(updated, productService.getById(productId), qty);
+    public StockChange stockOut(Long productId, int qty, String username) {
+        Product product = lockProduct(productId);
+        product.decreaseStock(qty);
+        movementRepository.save(StockMovement.out(product, qty, username, clock.instant()));
+        publishIfLow(product);
+        return new StockChange(product.getCode(), product.getQuantity() + qty, product.getQuantity());
     }
 
     public void publishIfLow(Product product) {
@@ -88,6 +111,18 @@ public class InventoryService {
         return productRepository.stockReportByCategory().stream()
                 .map(InventoryService::formatLine)
                 .toList();
+    }
+
+    private StockChange receive(Long productId, int qty, String username, String invoiceNo) {
+        Product product = lockProduct(productId);
+        product.increaseStock(qty);
+        movementRepository.save(StockMovement.in(product, qty, username, clock.instant(), invoiceNo));
+        return new StockChange(product.getCode(), product.getQuantity() - qty, product.getQuantity());
+    }
+
+    private Product lockProduct(Long productId) {
+        return productRepository.findByIdForUpdate(productId)
+                .orElseThrow(() -> new ProductNotFoundException(productId));
     }
 
     private static void requirePositive(int qty, String messageKey) {

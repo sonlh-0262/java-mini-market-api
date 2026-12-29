@@ -5,7 +5,7 @@
 | `m2-12` | TP001–TP005, SS001–SS004, DM001–DM003; 3 danh mục, 2 nhà cung cấp | `DevDataSeeder` (dev), `M2Fixture` (test) | `dev` tự nạp mã còn thiếu mỗi lần khởi động; mỗi test tự nạp và tự xóa |
 | `m3-rest` | TP001, SS001, DM001; `TP090`, `DM090` dùng cho `POST`, `PUT` | `M3RestFixture` | Mỗi test tự nạp và tự xóa |
 | `m4-user` | `admin`/`Admin@123` (`ADMIN`), `staff`/`Staff@123` (`STAFF`) | `DevDataSeeder` (dev), `M4UserFixture` (test) | `dev` tự tạo tài khoản còn thiếu; mỗi test tự nạp và tự xóa |
-| `m4-stock` | TP001 tồn 50, DM001 tồn 10; đơn hàng do từng test tạo | `M4StockFixture` (test) | Mỗi test tự nạp và tự xóa |
+| `m4-stock` | TP001 tồn 50, DM001 tồn 10; đơn hàng, phiếu nhập và phiếu xuất do từng test tạo | `M4StockFixture` (test) | Mỗi test tự nạp và tự xóa |
 
 Dữ liệu `dev` nhận diện theo `code`, không theo `id`: `id` do DB sinh và đổi sau khi nạp lại.
 

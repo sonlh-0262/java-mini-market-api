@@ -70,6 +70,17 @@ create table order_items (
     foreign key (product_id) references products (id)
 );
 
+create table stock_movements (
+    id bigint not null auto_increment primary key,
+    type enum('IN', 'OUT') not null,
+    product_id bigint not null,
+    quantity int not null,
+    created_by varchar(50) not null,
+    created_at datetime(6) not null,
+    supplier_invoice_no varchar(50),
+    foreign key (product_id) references products (id)
+);
+
 create table shedlock (
     name varchar(64) not null primary key,
     lock_until timestamp(3) not null,
