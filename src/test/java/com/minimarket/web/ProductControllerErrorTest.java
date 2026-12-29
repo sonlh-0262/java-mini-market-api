@@ -32,6 +32,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
@@ -116,6 +117,15 @@ class ProductControllerErrorTest {
                 .andExpect(jsonPath("$.detail").value("Dữ liệu bị trùng hoặc đã thay đổi, vui lòng thử lại"));
 
         assertThat(output).contains("WARN").doesNotContain("Duplicate entry");
+    }
+
+    @Test
+    void deadlockReturns409() throws Exception {
+        given(productService.create(any())).willThrow(new CannotAcquireLockException("deadlock"));
+
+        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body(1)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Dữ liệu bị trùng hoặc đã thay đổi, vui lòng thử lại"));
     }
 
     @Test

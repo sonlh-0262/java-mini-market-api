@@ -56,7 +56,18 @@ create table app_user (
 
 create table orders (
     id bigint not null auto_increment primary key,
-    created_by varchar(50) not null
+    created_by varchar(50) not null,
+    created_at datetime(6) not null
+);
+
+create table order_items (
+    id bigint not null auto_increment primary key,
+    order_id bigint not null,
+    product_id bigint not null,
+    quantity int not null,
+    price decimal(12, 2) not null,
+    foreign key (order_id) references orders (id),
+    foreign key (product_id) references products (id)
 );
 
 create table shedlock (

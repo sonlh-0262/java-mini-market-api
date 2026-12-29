@@ -68,7 +68,7 @@ public class ProductService {
 
     public Product getByCode(String code) {
         return productRepository.findByNormalizedCode(code)
-                .orElseThrow(() -> new NotFoundException("product.not-found", code));
+                .orElseThrow(() -> new ProductNotFoundException(code));
     }
 
     @Transactional(readOnly = true)

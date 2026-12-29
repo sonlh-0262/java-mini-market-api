@@ -17,6 +17,7 @@ M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, 
 M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
 M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, mã loại lỗi (`type`), câu lỗi thiếu hàng theo ngôn ngữ, `POST /api/stock-movements`.
 M4 (Bài 10): đăng nhập bằng HTTP Basic hoặc JWT, tài khoản trong bảng `app_user`, phân quyền `ADMIN`/`STAFF`.
+M4 (Bài 11): đặt hàng, nhập và xuất kho chạy trọn vẹn hoặc hủy toàn bộ trong một transaction.
 
 ## Cách chạy
 
@@ -145,6 +146,12 @@ Chạy câu sau tại dấu nhắc `mysql>`, `<hash>` là phần sau `admin:` c�
 insert into app_user (username, password, role, enabled) values ('admin', '<hash>', 'ADMIN', 1);
 ```
 
+DB `prod` tạo trước Bài 11 thì ứng dụng dừng vì thiếu cột và bảng: chạy câu sau rồi chạy câu `create table order_items` trong [db/schema.sql](db/schema.sql).
+
+```sql
+alter table orders add column created_at datetime(6) not null;
+```
+
 DB `prod` tạo trước Bài 10 thì ứng dụng dừng vì thiếu bảng `app_user`, `orders`: chạy hai câu `create table` tương ứng trong [db/schema.sql](db/schema.sql) một lần.
 
 Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` (không cần đăng nhập); `/actuator/info` cần tài khoản `ADMIN`.
@@ -153,7 +160,7 @@ Cảnh báo tồn thấp có hai công tắc riêng, dùng chung ngưỡng `mini
 
 | Tồn giảm do | Công tắc | Mặc định |
 |---|---|---|
-| Xuất kho, lượt quét hằng ngày | `minimarket.notification.email-enabled` | `false`: ghi log; `true`: kênh email (hiện chỉ ghi log `[EMAIL]`) |
+| Xuất kho, đặt hàng, lượt quét hằng ngày | `minimarket.notification.email-enabled` | `false`: ghi log; `true`: kênh email (hiện chỉ ghi log `[EMAIL]`) |
 | `PUT /api/products/{id}` | `minimarket.low-stock.enabled` | `false`: không cảnh báo; `true`: ghi log |
 
 Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket.stock.scan-cron`. Chạy nhiều instance chung CSDL thì mỗi lượt chỉ một instance quét, nhờ khóa trong bảng `shedlock`. Khóa được giữ ít nhất 5 phút, nên lịch dày hơn 5 phút sẽ bị bỏ lượt.
@@ -198,7 +205,8 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
 | `POST /api/stock-movements` | 200, tồn trước và sau | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
 | `GET /api/reports/vat` | 200, tiền VAT của hàng tồn: `byType` theo loại, `total` | |
-| `GET /api/orders/{id}` | 200, `id` và `createdBy` | 403 đơn của người khác, 404 |
+| `POST /api/orders` | 201 + `Location`, đơn vừa tạo | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
+| `GET /api/orders/{id}` | 200, `id`, `createdBy`, `createdAt`, `items`, `total` | 403 đơn của người khác, 404 |
 | `POST /api/auth/login` | 200, `accessToken`, `tokenType`, `expiresIn` (giây) | 400, 401 sai tài khoản, 415 |
 | `GET /api/me` | 200, `username` và `authorities` (chỉ gồm `ROLE_*`) của người đang đăng nhập | |
 
@@ -214,6 +222,7 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 | `GET /api/products/**`, `GET /api/categories/**` | 401 | Có | Có |
 | `POST`, `PUT`, `DELETE /api/products/**` | 401 | 403 | Có |
 | `/api/stock-movements` | 401 | Có | Có |
+| `POST /api/orders` | 401 | Có | Có |
 | `GET /api/orders/{id}` | 401 | Chỉ đơn mình tạo | Có |
 | `/api/reports/**`, `/actuator/info` | 401 | 403 | Có |
 | `GET /admin/**` | 302 tới `/login` | Có | Có |
@@ -226,7 +235,6 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 - `ADMIN` có mọi quyền của `STAFF` (`RoleHierarchy`), nên quy tắc chung chỉ khai `STAFF`.
 - `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng. Trang quản trị làm ở Bài 12, hiện đăng nhập xong nhận 404.
 - Frontend khác nguồn phải có trong `minimarket.cors.allowed-origins` (`dev`: `http://localhost:5173`; `prod`: mặc định không cho nguồn nào, đặt bằng `MINIMARKET_CORS_ALLOWEDORIGINS`). CORS chỉ chặn JavaScript trong trình duyệt, không thay cho đăng nhập.
-- Chưa có API đặt hàng: bảng `orders` mới có `id` và `created_by`, phần dòng hàng, tổng tiền và trừ tồn làm ở Bài 11.
 - API không tạo session và tắt CSRF. Trình duyệt vẫn có thể tự gửi lại tài khoản Basic đã nhập, nhưng trang khác nguồn không ghi được dữ liệu: `PUT`, `DELETE` và `POST` với `Content-Type: application/json` phải qua preflight CORS, còn `POST` từ form HTML bị trả 415. Endpoint `POST` mới phải nhận body JSON để giữ được điều này.
 
 - `page` từ 0; `size` mặc định 20, từ 1 đến 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
@@ -237,6 +245,9 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 - Mọi lỗi này có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
 - Lỗi thiếu hàng và lỗi không tìm thấy sản phẩm theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
 - `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu nhập, xuất chưa được lưu, sẽ thêm ở Bài 11 cùng transaction với tồn kho.
+
+- `POST /api/orders` nhận `{"items":[{"productCode":"TP001","quantity":5}]}`, từ 1 đến 100 dòng. Thiếu hàng ở bất kỳ dòng nào thì hủy cả đơn (409), tồn kho không đổi. Dòng hàng được xử lý và trả về theo thứ tự mã; `price` là giá lúc đặt, `total` là tổng các dòng, chưa gồm VAT.
+- Hai người đặt cùng một sản phẩm thì người sau chờ người trước xong rồi mới kiểm tồn. Request thua khi CSDL phát hiện deadlock nhận 409 và có thể gửi lại.
 
 ## Hợp tác với AI
 
@@ -367,3 +378,11 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Review PR #5: lỗi 400 thiếu `errors` | `InvalidFieldException` mang tên trường cho `sort`, `page` quá lớn, ngày, `categoryId`, `supplierId` | Chấp nhận | Client dựa vào `errors` để báo đúng ô nhập sai | `ProductApiTest`: `invalidParameterIsNamedInDetail`, `invalidBodyValueNamesField` |
 | Review PR #6: token cũ chặn đăng nhập lại | `BearerTokenResolver` bỏ qua token ở đường dẫn công khai, dùng chung matcher với `permitAll` | Chấp nhận | Frontend tự gắn token vào mọi request vẫn đăng nhập lại được | `JwtApiTest.oldTokenDoesNotBlockPublicEndpoints`, đỏ trên code cũ |
 | Review PR #6: `/api/me` khác nhau theo cách đăng nhập | Chỉ trả `ROLE_*`, dùng chung `AuthService.roleAuthorities` với token | Chấp nhận | Client nhận cùng một JSON với HTTP Basic và JWT | `SecurityApiTest.meReturnsLoggedInUser`, `JwtApiTest.meReturnsSameAuthoritiesAsBasicLogin` |
+
+### Milestone M4 — Bài 11 (Transaction Management)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: trừ tồn khi đặt hàng | `Product.decreaseStock` như đề, đọc sản phẩm bằng `findByCodeForUpdate` (`PESSIMISTIC_WRITE`) | Chấp nhận có chỉnh | Mẫu của slide đọc rồi mới kiểm tồn nên hai đơn cùng lúc va nhau. Khóa nằm ở CSDL nên đúng khi chạy nhiều instance | `OrderServiceTest.secondOrderWaitsAndSeesStockLeftByFirst`; bỏ `@Lock` thì đỏ |
+| Bài 1: đơn nhiều dòng | Khóa sản phẩm theo thứ tự mã | Chấp nhận | Hai đơn có cùng sản phẩm nhưng ngược thứ tự sẽ deadlock | `ordersWithItemsInOppositeOrderDoNotDeadlock`; bỏ sắp xếp thì đỏ |
+| Bài 1: cảnh báo tồn thấp | Phát `LowStockEvent` như khi xuất kho, gửi sau commit, mỗi sản phẩm một lần | Chấp nhận | Đơn bị hủy thì không được gửi cảnh báo | `lowStockAlertIsSentOncePerProduct`, `rolledBackOrderSendsNoAlert` |

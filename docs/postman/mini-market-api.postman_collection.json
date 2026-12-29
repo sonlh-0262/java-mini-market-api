@@ -911,6 +911,142 @@
       ]
     },
     {
+      "name": "Đặt hàng thiếu DM001",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"items\":[{\"productCode\":\"TP001\",\"quantity\":1},{\"productCode\":\"DM001\",\"quantity\":1000000}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"productCode\", () => pm.expect(pm.response.json().productCode).to.eql(\"DM001\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Đặt hàng không có dòng nào",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"items\":[]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"errors.items\", () => pm.expect(pm.response.json().errors.items).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Đặt hàng TP001",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"items\":[{\"productCode\":\"TP001\",\"quantity\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"một dòng hàng\", () => pm.expect(pm.response.json().items.length).to.eql(1));",
+              "pm.collectionVariables.set(\"orderUrl\", pm.response.headers.get(\"Location\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Xem đơn vừa đặt",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{orderUrl}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"createdBy\", () => pm.expect(pm.response.json().createdBy).to.eql(\"admin\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nhập lại TP001",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stock-movements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"type\":\"IN\",\"productId\":{{tp001Id}},\"quantity\":1}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Đăng nhập JWT bằng staff",
       "request": {
         "auth": {
@@ -1154,6 +1290,10 @@
     },
     {
       "key": "dm001Quantity",
+      "value": ""
+    },
+    {
+      "key": "orderUrl",
       "value": ""
     }
   ]

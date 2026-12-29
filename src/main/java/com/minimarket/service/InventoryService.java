@@ -69,6 +69,12 @@ public class InventoryService {
         return exported(updated, productService.getById(productId), qty);
     }
 
+    public void publishIfLow(Product product) {
+        if (product.getQuantity() < stockProperties.lowThreshold()) {
+            events.publishEvent(new LowStockEvent(product));
+        }
+    }
+
     @TransactionalEventListener
     public void sendLowStockAlert(LowStockEvent event) {
         notifier.notifyLowStock(event.product());
@@ -101,9 +107,7 @@ public class InventoryService {
         if (updated == 0) {
             throw new InsufficientStockException(product.getCode(), qty, product.getQuantity());
         }
-        if (product.getQuantity() < stockProperties.lowThreshold()) {
-            events.publishEvent(new LowStockEvent(product));
-        }
+        publishIfLow(product);
         return new StockChange(product.getCode(), product.getQuantity() + qty, product.getQuantity());
     }
 

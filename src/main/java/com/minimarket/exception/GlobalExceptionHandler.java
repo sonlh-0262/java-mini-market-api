@@ -11,9 +11,9 @@ import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -132,7 +132,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler({DataIntegrityViolationException.class, OptimisticLockingFailureException.class})
+    @ExceptionHandler({DataIntegrityViolationException.class, ConcurrencyFailureException.class})
     public ProblemDetail handleWriteFailure(DataAccessException ex, HttpServletRequest request) {
         String conflictKey = conflictKey(ex);
         if (conflictKey == null) {
@@ -157,7 +157,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 default -> null;
             };
         }
-        return ex instanceof OptimisticLockingFailureException ? "data.conflict" : null;
+        return ex instanceof ConcurrencyFailureException ? "data.conflict" : null;
     }
 
     private static ProblemDetail validationProblem(ErrorResponse ex, Map<String, String> errors) {

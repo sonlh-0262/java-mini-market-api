@@ -4,6 +4,7 @@ import com.minimarket.dto.CategoryStockReport;
 import com.minimarket.dto.ProductListItem;
 import com.minimarket.dto.ProductSummary;
 import com.minimarket.entity.Product;
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Window;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -27,6 +29,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     default Optional<Product> findByNormalizedCode(String code) {
         return code == null ? Optional.empty() : findByCode(Product.normalizeCode(code));
     }
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Product p where p.code = :code")
+    Optional<Product> findByCodeForUpdate(@Param("code") String code);
 
     boolean existsByCode(String code);
 
