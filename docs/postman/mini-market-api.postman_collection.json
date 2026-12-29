@@ -472,6 +472,46 @@
       ]
     },
     {
+      "name": "Hàng tồn dưới ngưỡng tự chọn",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/low-stock?threshold=20"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"tồn dưới 20\", () => pm.response.json().content.forEach(p => pm.expect(p.quantity).to.be.below(20)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ngưỡng tồn âm",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/low-stock?threshold=-1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"errors\", () => pm.expect(pm.response.json().errors).to.have.property(\"threshold\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Xuất quá tồn DM001",
       "request": {
         "method": "POST",

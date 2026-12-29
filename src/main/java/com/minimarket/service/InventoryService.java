@@ -4,6 +4,7 @@ import com.minimarket.aspect.Audited;
 import com.minimarket.config.StockProperties;
 import com.minimarket.dto.CategoryStockReport;
 import com.minimarket.dto.StockChange;
+import com.minimarket.dto.StockOutRequest;
 import com.minimarket.entity.Product;
 import com.minimarket.entity.StockMovement;
 import com.minimarket.exception.BusinessException;
@@ -14,6 +15,7 @@ import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.StockMovementRepository;
 import java.time.Clock;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
@@ -90,6 +92,13 @@ public class InventoryService {
         movementRepository.save(StockMovement.out(product, qty, username, clock.instant()));
         publishIfLow(product);
         return new StockChange(product.getCode(), product.getQuantity() + qty, product.getQuantity());
+    }
+
+    @Transactional
+    public void stockOutBatch(List<StockOutRequest> items, String username) {
+        items.stream()
+                .sorted(Comparator.comparing(StockOutRequest::productId))
+                .forEach(item -> this.stockOut(item.productId(), item.quantity(), username));
     }
 
     public void publishIfLow(Product product) {

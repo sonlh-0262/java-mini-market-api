@@ -202,7 +202,7 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `PUT /api/products/{id}` | 200 + `ETag` mới | 400, 404, 409 đổi mã hoặc đổi loại, 412 `If-Match` đã cũ, 415, 428 thiếu `If-Match` |
 | `DELETE /api/products/{id}` | 204 | 404, 409 đang được tham chiếu, 412 `If-Match` đã cũ |
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
-| `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
+| `GET /api/reports/low-stock?threshold=&page=&size=&sort=` | 200, `content` + `page` | 400 |
 | `POST /api/stock-movements` | 200, tồn trước và sau | 400 (cả số hóa đơn không hợp lệ), 404 không có sản phẩm, 409 thiếu tồn, 415 |
 | `GET /api/reports/vat` | 200, tiền VAT của hàng tồn: `byType` theo loại, `total` | |
 | `POST /api/orders` | 201 + `Location`, đơn vừa tạo | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
@@ -240,7 +240,7 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 - `page` từ 0; `size` mặc định 20, từ 1 đến 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
-- `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
+- `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `threshold` (từ 0), không gửi thì dùng `minimarket.stock.low-threshold`; tồn ít nhất xếp trước.
 - Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
 - Mọi lỗi này có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
 - Lỗi thiếu hàng và lỗi không tìm thấy sản phẩm theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
@@ -391,3 +391,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 2: hóa đơn không hợp lệ | `InvalidInvoiceException` là checked exception, khai `rollbackFor` | Chấp nhận | Thiếu `rollbackFor` thì API trả 400 nhưng phiếu và tồn kho vẫn được ghi | `StockMovementInvoiceTest.invalidInvoiceRollsBackMovementAndStock`; bỏ `rollbackFor` thì đỏ |
 | Bài 2: audit khi hóa đơn lỗi | `AuditAspect`, `StockLoggingAspect` bắt `Exception` thay vì `RuntimeException` | Chấp nhận | Bài 2 AOP chỉ có unchecked exception; giữ nguyên thì lần nhập lỗi không có audit | `invalidInvoiceRollsBackMovementAndStock` kiểm bản ghi `FAILED` |
 | Bài 2: nhập, xuất theo `id` | `stockIn`, `stockOut` thay cho `importStock(id)`, `exportStock(id)`; khóa dòng sản phẩm như khi đặt hàng | Chấp nhận | Không giữ hai cách nhập, xuất cùng làm một việc | `StockMovementConcurrencyTest`; bỏ `@Lock` thì đỏ |
+| Bài 3: `stockOutBatch` gọi `this.stockOut` | Đặt `@Transactional` lên `stockOutBatch` | Chấp nhận | Lời gọi `this` không qua proxy nên `@Transactional` của `stockOut` không chạy. Theo mẫu của slide, dòng đầu đã lưu phiếu mà dòng sau lỗi; ở đây lệnh khóa dòng báo `No active transaction`. Chưa mở endpoint cho lô: audit của từng dòng không chạy, và lô khóa sản phẩm theo `id` còn đơn hàng khóa theo mã nên có thể deadlock (một bên rollback, nhận 409) | `StockOutBatchTest`; bỏ `@Transactional` thì đỏ |
+| Bài 3: báo cáo tồn thấp | `InventoryReportService` có `@Transactional(readOnly = true)` ở lớp, thêm `threshold`, giữ phân trang | Chấp nhận có chỉnh | Slide trả cả danh sách; mọi endpoint danh sách của dự án đều phân trang | `ReportApiTest.lowStockUsesRequestedThreshold` |
