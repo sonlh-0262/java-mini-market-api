@@ -219,8 +219,9 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 | `GET /admin/**` | 302 tới `/login` | Có | Có |
 | `/admin/**` với phương thức khác, kèm CSRF token | 302 tới `/login` | 403 | Có |
 | `/actuator/health`, `POST /api/auth/login`, `/.well-known/oauth-protected-resource` (Spring Security tự thêm) | Có | Có | Có |
-| URL hoặc phương thức không có trong bảng (kể cả `HEAD`) | 401 | 403 | 403 |
+| URL không có trong bảng, `/api/categories/**` và `POST /api/auth/login` gọi bằng phương thức khác (kể cả `HEAD /api/categories/**`) | 401 | 403 | 403 |
 
+- Phương thức không có trong bảng ở đường dẫn khác theo luật của đường dẫn: `/api/products/**` cần `ADMIN` (kể cả `HEAD`); `/api/stock-movements`, `/api/orders/**`, `/api/reports/**`, `/api/me` kiểm quyền như đường dẫn đó rồi mới tới Spring MVC (`HEAD` xử lý như `GET`, phương thức lạ trả 405).
 - 401 và 403 của API là `ProblemDetail`, có `instance` và `timestamp` như các lỗi khác.
 - `ADMIN` có mọi quyền của `STAFF` (`RoleHierarchy`), nên quy tắc chung chỉ khai `STAFF`.
 - `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng. Trang quản trị làm ở Bài 12, hiện đăng nhập xong nhận 404.
@@ -353,7 +354,7 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 3: `createdBy` của đơn hàng | Tạo `Order` tối thiểu và `GET /api/orders/{id}`, chưa làm đặt hàng | Chấp nhận có chỉnh | Đề giả định `Order` đã có; cấu trúc đơn chưa được chốt và đặt hàng thuộc Bài 11 | `OrderApiTest` |
 | Bài 3: `@PreAuthorize` cho báo cáo VAT | Đặt ở `ReportService.vatReport`; test mở URL bằng một `SecurityFilterChain` ưu tiên cao hơn | Chấp nhận | Kiểm được lớp service từ chối mà không phải sửa tạm code | `ReportMethodSecurityTest`; đỏ khi xóa `@PreAuthorize` hoặc handler `AccessDeniedException` |
 | Bài 3: CORS | Nguồn đọc từ cấu hình; thêm `If-Match`, `If-None-Match`, cho đọc `ETag`, `Location` | Chấp nhận có chỉnh | Mẫu của slide thiếu các header này nên frontend không `PUT` được sản phẩm | `SecurityApiTest`: `preflightFromAdminFrontendIsAllowedWithoutLogin`, `frontendCanReadEtag` |
-| Tự review Bài 10: DB lỗi lúc đăng nhập | `AuthenticationServiceException` được ném tiếp, trả 500 và ghi log ERROR; chỉ sai tài khoản mới trả 401 | Chấp nhận | Trước đó mất kết nối DB cũng trả 401, client tưởng sai mật khẩu | `LoginOutageTest` |
+| Tự review Bài 10: DB lỗi lúc đăng nhập | `AuthenticationServiceException` trả 500 và ghi log ERROR (HTTP Basic trả `ProblemDetail`); chỉ sai tài khoản mới trả 401 | Chấp nhận | Trước đó mất kết nối DB cũng trả 401, client tưởng sai mật khẩu | `LoginOutageTest` |
 | Tự review Bài 10: `Accept` không hỗ trợ | Khai `produces` JSON cho `POST`, `PUT` | Chấp nhận | Trước đó dữ liệu đã ghi rồi mới trả 406, client gửi lại sẽ trừ kho hai lần | `unsupportedAcceptIsRejectedBeforeStockChanges`, `unsupportedAcceptIsRejectedBeforeWriting` |
 | Bài 4: thay HTTP Basic bằng JWT | Giữ HTTP Basic, thêm Bearer trong cùng `SecurityFilterChain` | Chấp nhận có chỉnh | Đề ghi "thay", nhưng yêu cầu A2 là thêm JWT mà không phá HTTP Basic | `JwtApiTest`, `SecurityApiTest` |
 | Bài 4: token hết hạn | `JwtTimestampValidator(Duration.ZERO)` | Chấp nhận có chỉnh | Mặc định cho lệch 60 giây nên token 1 phút dùng được gần 2 phút | `JwtApiTest.tokenIsRejectedRightAfterExpiry` |

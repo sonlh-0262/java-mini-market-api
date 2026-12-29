@@ -16,4 +16,9 @@ public record JwtProperties(String secret, @NotNull @DurationMin(seconds = 1) Du
     public boolean isSecretLongEnough() {
         return secret != null && secret.getBytes(StandardCharsets.UTF_8).length >= 32;
     }
+
+    @Override
+    public String toString() {
+        return "JwtProperties[ttl=" + ttl + "]";
+    }
 }

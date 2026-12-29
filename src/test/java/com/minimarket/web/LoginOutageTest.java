@@ -7,6 +7,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -47,10 +49,13 @@ class LoginOutageTest {
     }
 
     @Test
-    void databaseOutageIsNotReportedAsWrongPassword() {
-        assertThatThrownBy(() -> mvc.perform(get("/api/me").with(httpBasic("admin", "Admin@123"))))
-                .isInstanceOf(AuthenticationServiceException.class)
-                .hasRootCauseInstanceOf(DataAccessResourceFailureException.class);
+    void databaseOutageIsNotReportedAsWrongPassword() throws Exception {
+        mvc.perform(get("/api/me").with(httpBasic("admin", "Admin@123")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(header().doesNotExist("WWW-Authenticate"))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Hệ thống gặp lỗi, vui lòng thử lại sau"))
+                .andExpect(jsonPath("$.instance").value("/api/me"));
     }
 
     @Test

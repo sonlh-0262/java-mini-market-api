@@ -5,6 +5,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -24,6 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
     private static final String BASIC_CHALLENGE = "Basic realm=\"mini-market-api\", charset=\"UTF-8\"";
+    private static final Logger log = LoggerFactory.getLogger(ProblemDetailSecurityHandler.class);
 
     private final BearerTokenAuthenticationEntryPoint bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
     private final JsonMapper jsonMapper;
@@ -38,7 +41,9 @@ public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, A
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
             throws IOException {
         if (ex instanceof AuthenticationServiceException) {
-            throw ex;
+            log.error("{} {}", request.getMethod(), request.getRequestURI(), ex);
+            write(request, response, HttpStatus.INTERNAL_SERVER_ERROR, "server.error");
+            return;
         }
         if (!(ex instanceof OAuth2AuthenticationException)) {
             response.addHeader(HttpHeaders.WWW_AUTHENTICATE, BASIC_CHALLENGE);
