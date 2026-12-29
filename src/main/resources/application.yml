@@ -1,7 +1,13 @@
 server:
   port: 8080
   shutdown: graceful
+  tomcat:
+    threads:
+      max: 20
 spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 25
   application:
     name: mini-market-api
   profiles:

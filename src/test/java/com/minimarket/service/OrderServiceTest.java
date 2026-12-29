@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import com.minimarket.config.VatProperties;
 import com.minimarket.dto.OrderItemRequest;
 import com.minimarket.dto.OrderRequest;
+import com.minimarket.exception.ErrorMessageResolver;
 import com.minimarket.exception.InsufficientStockException;
 import com.minimarket.fixtures.M4StockFixture;
 import com.minimarket.repository.OrderRepository;
@@ -142,8 +143,10 @@ class OrderServiceTest {
         @Bean
         OrderService secondNode(OrderRepository orders, ProductRepository products,
                                 StockMovementRepository movements, InventoryService inventoryService,
+                                AuditLogService auditLogService, ErrorMessageResolver messageResolver,
                                 VatProperties vat, Clock clock) {
-            return new OrderService(orders, products, movements, inventoryService, vat, clock);
+            return new OrderService(orders, products, movements, inventoryService, auditLogService,
+                    messageResolver, vat, clock);
         }
     }
 }

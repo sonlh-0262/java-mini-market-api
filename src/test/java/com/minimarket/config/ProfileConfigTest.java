@@ -42,6 +42,18 @@ class ProfileConfigTest {
                         .isEmpty());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"dev", "prod"})
+    void connectionPoolIsLargerThanRequestThreads(String profile) {
+        runner.withSystemProperties("spring.profiles.active=" + profile, "DB_URL=jdbc:mysql://db/shop",
+                "DB_USERNAME=app").run(context -> {
+            Environment env = context.getEnvironment();
+            int threads = env.getRequiredProperty("server.tomcat.threads.max", Integer.class);
+            int connections = env.getRequiredProperty("spring.datasource.hikari.maximum-pool-size", Integer.class);
+            assertThat(connections).isGreaterThan(threads);
+        });
+    }
+
     @Test
     void prodGroupLoadsDatabaseAndLogConfig() {
         runner.withSystemProperties("spring.profiles.active=prod", "DB_URL=jdbc:mysql://db/shop",

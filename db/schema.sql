@@ -82,6 +82,13 @@ create table stock_movements (
     foreign key (product_id) references products (id)
 );
 
+create table audit_logs (
+    id bigint not null auto_increment primary key,
+    action varchar(50) not null,
+    detail varchar(255) not null,
+    created_at datetime(6) not null
+);
+
 create table shedlock (
     name varchar(64) not null primary key,
     lock_until timestamp(3) not null,

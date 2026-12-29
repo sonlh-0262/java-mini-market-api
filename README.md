@@ -146,7 +146,7 @@ Chạy câu sau tại dấu nhắc `mysql>`, `<hash>` là phần sau `admin:` c�
 insert into app_user (username, password, role, enabled) values ('admin', '<hash>', 'ADMIN', 1);
 ```
 
-DB `prod` tạo trước Bài 11 thì ứng dụng dừng vì thiếu cột và bảng: chạy câu sau rồi chạy hai câu `create table order_items`, `create table stock_movements` trong [db/schema.sql](db/schema.sql).
+DB `prod` tạo trước Bài 11 thì ứng dụng dừng vì thiếu cột và bảng: chạy câu sau rồi chạy ba câu `create table order_items`, `create table stock_movements`, `create table audit_logs` trong [db/schema.sql](db/schema.sql).
 
 ```sql
 alter table orders add column created_at datetime(6) not null;
@@ -249,6 +249,8 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 - Sản phẩm đã có phiếu nhập, xuất hoặc đơn hàng thì `DELETE` trả 409.
 
 - `POST /api/orders` nhận `{"items":[{"productCode":"TP001","quantity":5}]}`, từ 1 đến 100 dòng. Thiếu hàng ở bất kỳ dòng nào thì hủy cả đơn (409), tồn kho không đổi. Dòng hàng được xử lý và trả về theo thứ tự mã; `price` là giá lúc đặt; `vat` của từng dòng tính theo mức thuế lúc đặt, làm tròn `HALF_UP` tới đồng; `total` đã gồm VAT.
+- Đơn bị hủy vì thiếu hàng được ghi vào bảng `audit_logs` (`ORDER_FAILED`) bằng transaction riêng, nên bản ghi vẫn còn khi đơn rollback.
+- Lúc ghi bản đó, một request giữ hai kết nối CSDL. Vì vậy `spring.datasource.hikari.maximum-pool-size` (25) phải lớn hơn `server.tomcat.threads.max` (20); tăng số luồng thì tăng cả pool.
 - Hai người đặt cùng một sản phẩm thì người sau chờ người trước xong rồi mới kiểm tồn. Request thua khi CSDL phát hiện deadlock nhận 409 và có thể gửi lại.
 
 ## Hợp tác với AI
@@ -395,3 +397,6 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 2: nhập, xuất theo `id` | `stockIn`, `stockOut` thay cho `importStock(id)`, `exportStock(id)`; khóa dòng sản phẩm như khi đặt hàng | Chấp nhận | Không giữ hai cách nhập, xuất cùng làm một việc | `StockMovementConcurrencyTest`; bỏ `@Lock` thì đỏ |
 | Bài 3: `stockOutBatch` gọi `this.stockOut` | Đặt `@Transactional` lên `stockOutBatch` | Chấp nhận | Lời gọi `this` không qua proxy nên `@Transactional` của `stockOut` không chạy. Theo mẫu của slide, dòng đầu đã lưu phiếu mà dòng sau lỗi; ở đây lệnh khóa dòng báo `No active transaction`. Chưa mở endpoint cho lô: audit của từng dòng không chạy, và lô khóa sản phẩm theo `id` còn đơn hàng khóa theo mã nên có thể deadlock (một bên rollback, nhận 409) | `StockOutBatchTest`; bỏ `@Transactional` thì đỏ |
 | Bài 3: báo cáo tồn thấp | `InventoryReportService` có `@Transactional(readOnly = true)` ở lớp, thêm `threshold`, giữ phân trang | Chấp nhận có chỉnh | Slide trả cả danh sách; mọi endpoint danh sách của dự án đều phân trang | `ReportApiTest.lowStockUsesRequestedThreshold` |
+| Bài 4: nhật ký đơn thất bại | `AuditLogService.record` với `REQUIRES_NEW`, gọi trong `placeOrder` rồi ném lại lỗi | Chấp nhận | `REQUIRED` thì bản ghi bị rollback cùng đơn | `AuditLogServiceTest`; đổi về `REQUIRED` thì đỏ |
+| Bài 4: `LoyaltyService.addPoints` luôn lỗi | Để trong code test, không đưa vào `placeOrder` thật | Chấp nhận có chỉnh | Nuốt lỗi của transaction chung vẫn làm mọi đơn hợp lệ thất bại với `UnexpectedRollbackException` | `AuditLogServiceTest.swallowedLoyaltyErrorStillRollsBackOrder` |
+| Bài 4: `REQUIRES_NEW` cần thêm kết nối | Giới hạn 20 luồng, pool 25 | Chấp nhận | Pool mặc định 10: gửi 40 đơn thiếu hàng cùng lúc thì 29 đơn trả 500 sau 30–50 giây. Sau khi sửa, 180 đơn đều trả 409 và có đủ bản ghi | `ProfileConfigTest.connectionPoolIsLargerThanRequestThreads`; chạy thử trên MySQL 8.4 |

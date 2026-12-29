@@ -4,6 +4,7 @@ import com.minimarket.entity.Category;
 import com.minimarket.entity.Electronics;
 import com.minimarket.entity.Food;
 import com.minimarket.entity.Product;
+import com.minimarket.repository.AuditLogRepository;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.OrderRepository;
 import com.minimarket.repository.ProductRepository;
@@ -19,13 +20,15 @@ public class M4StockFixture {
     private final CategoryRepository categories;
     private final OrderRepository orders;
     private final StockMovementRepository movements;
+    private final AuditLogRepository auditLogs;
 
     public M4StockFixture(ProductRepository products, CategoryRepository categories, OrderRepository orders,
-                          StockMovementRepository movements) {
+                          StockMovementRepository movements, AuditLogRepository auditLogs) {
         this.products = products;
         this.categories = categories;
         this.orders = orders;
         this.movements = movements;
+        this.auditLogs = auditLogs;
     }
 
     public void load() {
@@ -38,6 +41,7 @@ public class M4StockFixture {
 
     public void clear() {
         orders.deleteAll();
+        auditLogs.deleteAllInBatch();
         movements.deleteAllInBatch();
         products.deleteAllInBatch();
         categories.deleteAllInBatch();
