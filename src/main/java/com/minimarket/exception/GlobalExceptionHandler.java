@@ -139,14 +139,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler({DataIntegrityViolationException.class, ConcurrencyFailureException.class})
-    public ProblemDetail handleWriteFailure(DataAccessException ex, HttpServletRequest request) {
+    @ExceptionHandler
+    public ProblemDetail handleConcurrentUpdate(ConcurrencyFailureException ex, HttpServletRequest request) {
+        logWriteFailure(ex, request);
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, new BusinessException("data.concurrent-update"));
+        problem.setTitle(message(new BusinessException("data.concurrent-update.title")));
+        return problem;
+    }
+
+    @ExceptionHandler
+    public ProblemDetail handleWriteFailure(DataIntegrityViolationException ex, HttpServletRequest request) {
         String conflictKey = conflictKey(ex);
         if (conflictKey == null) {
             return handleUnexpected(ex, request);
         }
-        log.warn("{} {} {}", request.getMethod(), request.getRequestURI(),
-                ex.getMostSpecificCause().getClass().getName());
+        logWriteFailure(ex, request);
         return problem(HttpStatus.CONFLICT, new BusinessException(conflictKey));
     }
 
@@ -156,7 +163,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, new BusinessException("server.error"));
     }
 
-    private static String conflictKey(DataAccessException ex) {
+    private static void logWriteFailure(DataAccessException ex, HttpServletRequest request) {
+        log.warn("{} {} {}", request.getMethod(), request.getRequestURI(),
+                ex.getMostSpecificCause().getClass().getName());
+    }
+
+    private static String conflictKey(DataIntegrityViolationException ex) {
         if (ex.getCause() instanceof ConstraintViolationException cause) {
             return switch (cause.getKind()) {
                 case UNIQUE -> "data.conflict";
@@ -164,7 +176,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 default -> null;
             };
         }
-        return ex instanceof ConcurrencyFailureException ? "data.conflict" : null;
+        return null;
     }
 
     private static ProblemDetail validationProblem(ErrorResponse ex, Map<String, String> errors) {
