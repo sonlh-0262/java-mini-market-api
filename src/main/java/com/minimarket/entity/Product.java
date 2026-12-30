@@ -1,6 +1,8 @@
 package com.minimarket.entity;
 
 import com.minimarket.exception.BusinessException;
+import com.minimarket.exception.ConflictException;
+import com.minimarket.exception.InsufficientStockException;
 import com.minimarket.exception.InvalidFieldException;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
@@ -119,6 +121,26 @@ public abstract class Product {
             throw new BusinessException("product.quantity.non-negative");
         }
         this.quantity = quantity;
+    }
+
+    public void decreaseStock(long amount) {
+        if (amount <= 0) {
+            throw new BusinessException("inventory.export.qty-positive");
+        }
+        if (quantity < amount) {
+            throw new InsufficientStockException(code, amount, quantity);
+        }
+        quantity -= amount;
+    }
+
+    public void increaseStock(int amount) {
+        if (amount <= 0) {
+            throw new BusinessException("inventory.import.qty-positive");
+        }
+        if (quantity > Integer.MAX_VALUE - amount) {
+            throw new ConflictException("inventory.stock.limit", code);
+        }
+        quantity += amount;
     }
 
     public BigDecimal getPrice() {

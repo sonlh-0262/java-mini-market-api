@@ -33,6 +33,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,7 +69,7 @@ public class ProductService {
 
     public Product getByCode(String code) {
         return productRepository.findByNormalizedCode(code)
-                .orElseThrow(() -> new NotFoundException("product.not-found", code));
+                .orElseThrow(() -> new ProductNotFoundException(code));
     }
 
     @Transactional(readOnly = true)
@@ -122,7 +123,7 @@ public class ProductService {
     public ProductResponse update(Long id, ProductRequest request, long expectedVersion) {
         Product product = getById(id);
         if (product.getVersion() != expectedVersion) {
-            throw new ConflictException("data.conflict");
+            throw new ObjectOptimisticLockingFailureException(Product.class, id);
         }
         if (!product.getCode().equals(ProductCodes.normalize(request.code()))) {
             throw new ConflictException("product.code.immutable", product.getCode());
@@ -157,7 +158,7 @@ public class ProductService {
     @Transactional
     public void delete(Long id, long expectedVersion) {
         if (productRepository.removeByIdAndVersion(id, expectedVersion) == 0) {
-            throw new ConflictException("data.conflict");
+            throw new ObjectOptimisticLockingFailureException(Product.class, id);
         }
     }
 

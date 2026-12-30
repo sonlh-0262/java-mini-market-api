@@ -98,7 +98,7 @@ class ProjectionTest {
     @Test
     void inventoryServicePrintsOneLinePerCategory() {
         var inventoryService = new InventoryService(productRepository, productService, event -> { },
-                new StockProperties(5), product -> { });
+                new StockProperties(5), product -> { }, null, null, null);
 
         List<String> lines = inventoryService.stockReport();
 

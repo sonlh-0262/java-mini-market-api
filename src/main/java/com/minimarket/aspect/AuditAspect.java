@@ -40,7 +40,7 @@ public class AuditAspect {
         return audit(pjp, audited.action(), code, qty, currentQuantity(code));
     }
 
-    @Around("@annotation(audited) && args(productId, qty)")
+    @Around("@annotation(audited) && args(productId, qty, ..)")
     public Object audit(ProceedingJoinPoint pjp, Audited audited, Long productId, int qty) throws Throwable {
         Optional<Product> product = productRepository.findById(productId);
         return audit(pjp, audited.action(), product.map(Product::getCode).orElse("id=" + productId), qty,
@@ -56,7 +56,7 @@ public class AuditAspect {
                 record(action, code, qty, before, currentQuantity(code), "SUCCESS");
             }
             return result;
-        } catch (RuntimeException ex) {
+        } catch (Exception ex) {
             record(action, code, qty, before, before, "FAILED: " + messageResolver.resolve(ex, Locale.ROOT));
             throw ex;
         }

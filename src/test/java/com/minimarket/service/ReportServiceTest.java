@@ -28,6 +28,9 @@ class ReportServiceTest {
     private ReportService reportService;
 
     @Autowired
+    private InventoryReportService inventoryReportService;
+
+    @Autowired
     private ProductService productService;
 
     @Autowired
@@ -48,7 +51,7 @@ class ReportServiceTest {
 
     @Test
     void lowStockUsesConfiguredThreshold() {
-        assertThat(reportService.lowStock(PageRequest.of(0, 20, Sort.by("quantity"))))
+        assertThat(inventoryReportService.lowStock(null, PageRequest.of(0, 20, Sort.by("quantity"))))
                 .extracting(ProductResponse::code)
                 .containsExactly("DM001", "TP001");
     }

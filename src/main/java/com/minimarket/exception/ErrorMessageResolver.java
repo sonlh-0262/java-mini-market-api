@@ -17,6 +17,9 @@ public class ErrorMessageResolver {
         if (ex instanceof BusinessException be) {
             return messageSource.getMessage(be.getKey(), be.getArgs(), locale);
         }
+        if (ex instanceof InvalidInvoiceException invalid) {
+            return messageSource.getMessage(invalid.getMessage(), new Object[] {invalid.getInvoiceNo()}, locale);
+        }
         return ex.getMessage();
     }
 }

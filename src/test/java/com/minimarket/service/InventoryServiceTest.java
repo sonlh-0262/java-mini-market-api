@@ -12,7 +12,9 @@ import com.minimarket.entity.Food;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.StockMovementRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,13 +38,16 @@ class InventoryServiceTest {
     @Autowired
     private CategoryRepository categoryRepository;
 
+    @Autowired
+    private StockMovementRepository movements;
+
     private final List<Object> events = new ArrayList<>();
     private InventoryService service;
 
     @BeforeEach
     void setUp() {
         service = new InventoryService(repo, productService, events::add,
-                new StockProperties(5), product -> { });
+                new StockProperties(5), product -> { }, movements, new InvoiceVerifier(), Clock.systemUTC());
         Category food = categoryRepository.save(new Category("Thực phẩm"));
         repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
     }
@@ -77,7 +82,7 @@ class InventoryServiceTest {
         var ex = assertThrows(BusinessException.class, () -> service.exportStock("TP001", 15));
 
         assertEquals("inventory.stock.insufficient", ex.getKey());
-        assertArrayEquals(new Object[] {"TP001", 12, 15}, ex.getArgs());
+        assertArrayEquals(new Object[] {"TP001", 12, 15L}, ex.getArgs());
         assertEquals(12, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
         assertTrue(events.isEmpty());
     }

@@ -100,7 +100,17 @@ class ReportApiTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"20, 2", "12, 1", "2, 0", "0, 0"})
+    void lowStockUsesRequestedThreshold(int threshold, int expected) throws Exception {
+        mvc.perform(get("/api/reports/low-stock?threshold=" + threshold))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(expected));
+    }
+
+    @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
+            "threshold=-1 | threshold phải >= 0",
+            "threshold=abc | Giá trị của threshold không hợp lệ",
             "page=-1    | page phải >= 0",
             "page=abc   | Giá trị của page không hợp lệ",
             "size=0     | size phải > 0",

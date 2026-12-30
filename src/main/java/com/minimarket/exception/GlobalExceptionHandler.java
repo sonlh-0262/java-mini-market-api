@@ -11,9 +11,9 @@ import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -86,6 +86,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler
+    public ProblemDetail handleInvalidInvoice(InvalidInvoiceException ex) {
+        String detail = messageResolver.resolve(ex, LocaleContextHolder.getLocale());
+        return withErrors(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail),
+                Map.of("supplierInvoiceNo", detail));
+    }
+
+    @ExceptionHandler
     public ProblemDetail handleBusiness(BusinessException ex) {
         return problem(HttpStatus.BAD_REQUEST, ex);
     }
@@ -132,14 +139,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler({DataIntegrityViolationException.class, OptimisticLockingFailureException.class})
-    public ProblemDetail handleWriteFailure(DataAccessException ex, HttpServletRequest request) {
+    @ExceptionHandler
+    public ProblemDetail handleConcurrentUpdate(ConcurrencyFailureException ex, HttpServletRequest request) {
+        logWriteFailure(ex, request);
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, new BusinessException("data.concurrent-update"));
+        problem.setTitle(message(new BusinessException("data.concurrent-update.title")));
+        return problem;
+    }
+
+    @ExceptionHandler
+    public ProblemDetail handleWriteFailure(DataIntegrityViolationException ex, HttpServletRequest request) {
         String conflictKey = conflictKey(ex);
         if (conflictKey == null) {
             return handleUnexpected(ex, request);
         }
-        log.warn("{} {} {}", request.getMethod(), request.getRequestURI(),
-                ex.getMostSpecificCause().getClass().getName());
+        logWriteFailure(ex, request);
         return problem(HttpStatus.CONFLICT, new BusinessException(conflictKey));
     }
 
@@ -149,7 +163,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, new BusinessException("server.error"));
     }
 
-    private static String conflictKey(DataAccessException ex) {
+    private static void logWriteFailure(DataAccessException ex, HttpServletRequest request) {
+        log.warn("{} {} {}", request.getMethod(), request.getRequestURI(),
+                ex.getMostSpecificCause().getClass().getName());
+    }
+
+    private static String conflictKey(DataIntegrityViolationException ex) {
         if (ex.getCause() instanceof ConstraintViolationException cause) {
             return switch (cause.getKind()) {
                 case UNIQUE -> "data.conflict";
@@ -157,7 +176,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 default -> null;
             };
         }
-        return ex instanceof OptimisticLockingFailureException ? "data.conflict" : null;
+        return null;
     }
 
     private static ProblemDetail validationProblem(ErrorResponse ex, Map<String, String> errors) {

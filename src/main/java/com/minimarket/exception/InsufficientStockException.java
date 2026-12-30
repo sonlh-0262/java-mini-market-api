@@ -3,10 +3,10 @@ package com.minimarket.exception;
 public class InsufficientStockException extends ConflictException {
 
     private final String productCode;
-    private final int requested;
+    private final long requested;
     private final int available;
 
-    public InsufficientStockException(String productCode, int requested, int available) {
+    public InsufficientStockException(String productCode, long requested, int available) {
         super("inventory.stock.insufficient", productCode, available, requested);
         this.productCode = productCode;
         this.requested = requested;
@@ -17,7 +17,7 @@ public class InsufficientStockException extends ConflictException {
         return productCode;
     }
 
-    public int getRequested() {
+    public long getRequested() {
         return requested;
     }
 
