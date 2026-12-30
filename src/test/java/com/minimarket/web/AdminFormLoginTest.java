@@ -90,7 +90,7 @@ class AdminFormLoginTest {
     @WithMockUser(roles = "ADMIN")
     void adminWriteNeedsCsrfToken() throws Exception {
         mvc.perform(post("/admin/products")).andExpect(status().isForbidden());
-        mvc.perform(post("/admin/products").with(csrf())).andExpect(status().isMethodNotAllowed());
+        mvc.perform(post("/admin/products").with(csrf())).andExpect(status().isOk());
     }
 
     @Test

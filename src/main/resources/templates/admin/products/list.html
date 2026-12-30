@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
       th:replace="~{fragments/layout :: layout(~{::title}, 'products', ~{::main})}">
 <head>
     <title>Sản phẩm</title>
@@ -11,6 +11,7 @@
         <input type="search" name="keyword" th:value="${keyword}" placeholder="Tìm theo tên hoặc mã"/>
         <button type="submit">Tìm</button>
     </form>
+    <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/products/new}">Thêm sản phẩm</a>
 
     <p th:if="${page.empty}">Không tìm thấy sản phẩm nào.</p>
     <table th:unless="${page.empty}">
@@ -21,6 +22,7 @@
             <th>Tên</th>
             <th>Tồn</th>
             <th>Đơn giá</th>
+            <th sec:authorize="hasRole('ADMIN')"></th>
         </tr>
         </thead>
         <tbody>
@@ -30,6 +32,9 @@
             <td th:text="${p.name}">Sữa tươi 1L</td>
             <td th:text="${p.quantity}" th:classappend="${p.quantity < 20} ? 'low-stock'">50</td>
             <td th:text="${#numbers.formatDecimal(p.price, 1, 'POINT', p.price.stripTrailingZeros().scale() > 0 ? 2 : 0, 'COMMA')} + ' đ'">32.000 đ</td>
+            <td sec:authorize="hasRole('ADMIN')">
+                <a th:href="@{/admin/products/{id}/edit(id=${p.id})}">Sửa</a>
+            </td>
         </tr>
         </tbody>
     </table>

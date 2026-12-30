@@ -9,5 +9,11 @@
 <footer th:fragment="footer(year)" class="footer">
     <p>© <span th:text="${year}">2026</span> Mini Market</p>
 </footer>
+
+<div th:fragment="field(name, type)" class="form-group">
+    <label th:for="${name}" th:text="#{|productForm.${name}|}">Tên trường</label>
+    <input th:type="${type}" th:field="*{__${name}__}" th:errorclass="is-invalid" step="any"/>
+    <span th:if="${#fields.hasErrors(name)}" th:errors="*{__${name}__}" class="error-text">Lỗi</span>
+</div>
 </body>
 </html>

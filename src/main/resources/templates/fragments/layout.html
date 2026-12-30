@@ -8,6 +8,7 @@
 </head>
 <body>
 <nav th:replace="~{fragments/common :: navbar(${active})}"></nav>
+<p th:if="${message}" class="flash" th:text="#{${message}(${messageArg})}">Đã lưu</p>
 <main th:replace="${content}">Nội dung trang</main>
 <footer th:replace="~{fragments/common :: footer(${#temporals.year(#temporals.createNow())})}"></footer>
 </body>

@@ -260,6 +260,10 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 Mở `http://localhost:8080/admin/products`, đăng nhập bằng `admin` hoặc `staff`.
 
 - Danh sách xếp theo mã, 10 dòng mỗi trang, tìm theo tên hoặc mã bằng `keyword`. `page` từ 0, giá trị sai trả 400.
+- `ADMIN` thêm và sửa sản phẩm tại `/admin/products/new`, `/admin/products/{id}/edit`. Dữ liệu sai thì hiện lại form kèm lỗi ở từng ô và giữ nguyên dữ liệu đã nhập; lưu xong thì chuyển về danh sách.
+- Form yêu cầu thực phẩm có hạn dùng, REST API thì không. Không đổi được mã và loại của sản phẩm đã có.
+- Form sửa mang `version` lúc mở. Sản phẩm đã đổi sau đó (kể cả tồn kho) thì không lưu, form báo lỗi kèm liên kết mở lại với dữ liệu mới nhất.
+- Nhà cung cấp được giữ nguyên khi sửa nhưng chưa chọn được trên form, đặt qua `PUT /api/products/{id}`.
 - Ô tồn được tô đỏ khi tồn dưới 20. Đây là mốc hiển thị của trang, không liên quan tới ngưỡng cảnh báo `minimarket.stock.low-threshold`.
 - Lỗi 400, 403, 404, 405, 500 của trang hiện bằng HTML (`templates/error.html`), lỗi của `/api/**` vẫn là `ProblemDetail`.
 
@@ -422,3 +426,7 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 1: dữ liệu mẫu | Mở rộng `DevDataSeeder` thành 25 sản phẩm, TP001 tồn 50, DM001 tồn 10 | Chấp nhận | Đề cần ít nhất 25 sản phẩm; vẫn một cơ chế seed | `DevDataSeederTest` |
 | Bài 1: phân trang | Nhận `keyword`, `page`; cố định 10 dòng và xếp theo mã thay cho `Pageable` | Chấp nhận có chỉnh | `Pageable` cho client chọn `size`, `sort` tùy ý và đổi `page=-1` thành trang 0 | `AdminProductListTest.invalidPageReturns400` |
 | Bài 1: quyền xem | Chỉ mở `GET /admin/products` cho STAFF, phần còn lại của `/admin/**` cần ADMIN | Chấp nhận có chỉnh | Mẫu của slide mở `/admin/products/{id}`, khớp cả `/admin/products/new` | `AdminFormLoginTest` |
+| Bài 2: `ProductForm` | Có đủ các trường riêng của từng loại hàng, chuẩn hóa mã trước khi validate | Chấp nhận có chỉnh | Mẫu của slide chỉ có hạn dùng, nên sửa sản phẩm sẽ xóa mất ngày sản xuất, nhà sản xuất, bảo hành | `AdminProductFormTest.editFormSubmittedUnchangedKeepsEveryField` |
+| Bài 2: trùng mã | Dùng lỗi của `ProductService.create` và UNIQUE constraint thay cho gọi riêng `existsByCode` ở controller | Chấp nhận có chỉnh | Hai người thêm cùng mã cùng lúc vẫn thấy lỗi ở ô mã, không phải trang 500 | `codeTakenBetweenCheckAndInsertIsReportedOnField` |
+| Bài 2: sửa đồng thời | Form mang `version`, dùng lại kiểm tra của `ProductService.update` | Chấp nhận | Form mở từ trước không ghi đè tồn kho vừa thay đổi | `staleFormDoesNotOverwriteNewerStock` |
+| Bài 2: dữ liệu vào form | Không nhận dữ liệu từ header và tham số `id` | Chấp nhận | `@ModelAttribute` đọc cả header; `id` chỉ lấy từ đường dẫn | `requestHeaderAndIdParameterAreNotBound` |
