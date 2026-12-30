@@ -82,7 +82,7 @@ class InventoryServiceTest {
         var ex = assertThrows(BusinessException.class, () -> service.exportStock("TP001", 15));
 
         assertEquals("inventory.stock.insufficient", ex.getKey());
-        assertArrayEquals(new Object[] {"TP001", 12, 15}, ex.getArgs());
+        assertArrayEquals(new Object[] {"TP001", 12, 15L}, ex.getArgs());
         assertEquals(12, repo.findByCodeIgnoreCase("TP001").orElseThrow().getQuantity());
         assertTrue(events.isEmpty());
     }

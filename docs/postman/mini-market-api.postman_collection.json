@@ -980,6 +980,35 @@
       ]
     },
     {
+      "name": "Đặt hàng hai dòng DM001 cùng mã, tổng thiếu tồn",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"items\":[{\"productCode\":\"DM001\",\"quantity\":1},{\"productCode\":\"DM001\",\"quantity\":1000000}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"requested là tổng các dòng\", () => pm.expect(pm.response.json().requested).to.eql(1000001));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Đặt hàng không có dòng nào",
       "request": {
         "method": "POST",

@@ -12,11 +12,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.minimarket.entity.AuditLog;
 import com.minimarket.entity.Order;
 import com.minimarket.entity.StockMovement;
 import com.minimarket.entity.StockMovementType;
 import com.minimarket.fixtures.M4StockFixture;
 import com.minimarket.fixtures.M4UserFixture;
+import com.minimarket.repository.AuditLogRepository;
 import com.minimarket.repository.OrderRepository;
 import com.minimarket.repository.StockMovementRepository;
 import jakarta.persistence.EntityManagerFactory;
@@ -56,6 +58,9 @@ class OrderApiTest {
 
     @Autowired
     private StockMovementRepository movements;
+
+    @Autowired
+    private AuditLogRepository auditLogs;
 
     @Autowired
     private M4StockFixture stock;
@@ -152,14 +157,34 @@ class OrderApiTest {
         assertNothingChanged();
     }
 
-    @ParameterizedTest
-    @CsvSource({"4, 201, 0", "5, 409, 10"})
-    void repeatedProductIsCheckedAgainstRemainingStock(int second, int status, int left) throws Exception {
+    @Test
+    void repeatedProductIsMergedIntoOneItem() throws Exception {
         place("""
-                {"items":[{"productCode":"DM001","quantity":6},{"productCode":"DM001","quantity":%d}]}"""
-                .formatted(second)).andExpect(status().is(status));
+                {"items":[{"productCode":"DM001","quantity":6},{"productCode":" dm001 ","quantity":4}]}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[*].productCode", contains("DM001")))
+                .andExpect(jsonPath("$.items[*].quantity", contains(10)))
+                .andExpect(jsonPath("$.vat").value(1290000))
+                .andExpect(jsonPath("$.total").value(14190000.0));
 
-        assertStock(50, left);
+        assertThat(movements.findAll()).extracting(StockMovement::getQuantity).containsExactly(10);
+        assertStock(50, 0);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"6, 4, 1, 11", "2147483647, 2147483647, 3, 4294967297"})
+    void repeatedProductIsCheckedByTotalQuantity(int first, int second, int third, long total) throws Exception {
+        place("""
+                {"items":[{"productCode":"DM001","quantity":%d},{"productCode":"DM001","quantity":%d},
+                          {"productCode":"DM001","quantity":%d}]}""".formatted(first, second, third))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.requested").value(total))
+                .andExpect(jsonPath("$.available").value(10))
+                .andExpect(jsonPath("$.detail").value("Không đủ tồn kho DM001: còn 10, yêu cầu " + total));
+
+        assertThat(auditLogs.findAll()).extracting(AuditLog::getDetail)
+                .containsExactly("staff: Không đủ tồn kho DM001: còn 10, yêu cầu " + total);
+        assertNothingChanged();
     }
 
     @ParameterizedTest

@@ -17,9 +17,11 @@ import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.StockMovementRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.prepost.PostAuthorize;
@@ -64,7 +66,7 @@ public class OrderService {
             throw ex;
         }
         orderRepository.save(order);
-        order.getItems().stream().map(OrderItem::getProduct).distinct().forEach(inventoryService::publishIfLow);
+        order.getItems().stream().map(OrderItem::getProduct).forEach(inventoryService::publishIfLow);
         return OrderResponse.from(order);
     }
 
@@ -85,17 +87,17 @@ public class OrderService {
     }
 
     private void addItems(Order order, List<OrderItemRequest> items) {
-        List<OrderItemRequest> sorted = items.stream()
-                .sorted(Comparator.comparing(OrderItemRequest::productCode))
-                .toList();
-        for (OrderItemRequest item : sorted) {
-            Product product = productRepository.findByCodeForUpdate(item.productCode())
-                    .orElseThrow(() -> new ProductNotFoundException(item.productCode()));
-            product.decreaseStock(item.quantity());
-            BigDecimal amount = product.getPrice().multiply(BigDecimal.valueOf(item.quantity()));
-            order.addItem(product, item.quantity(), product.getPrice(), vat.vatOf(product.getType(), amount));
+        Map<String, Long> quantities = items.stream().collect(Collectors.groupingBy(
+                OrderItemRequest::productCode, TreeMap::new, Collectors.summingLong(OrderItemRequest::quantity)));
+        quantities.forEach((code, requested) -> {
+            Product product = productRepository.findByCodeForUpdate(code)
+                    .orElseThrow(() -> new ProductNotFoundException(code));
+            product.decreaseStock(requested);
+            int quantity = Math.toIntExact(requested);
+            BigDecimal amount = product.getPrice().multiply(BigDecimal.valueOf(quantity));
+            order.addItem(product, quantity, product.getPrice(), vat.vatOf(product.getType(), amount));
             movementRepository.save(
-                    StockMovement.out(product, item.quantity(), order.getCreatedBy(), order.getCreatedAt()));
-        }
+                    StockMovement.out(product, quantity, order.getCreatedBy(), order.getCreatedAt()));
+        });
     }
 }

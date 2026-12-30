@@ -123,7 +123,7 @@ public abstract class Product {
         this.quantity = quantity;
     }
 
-    public void decreaseStock(int amount) {
+    public void decreaseStock(long amount) {
         if (amount <= 0) {
             throw new BusinessException("inventory.export.qty-positive");
         }
