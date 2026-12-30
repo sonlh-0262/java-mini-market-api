@@ -43,7 +43,7 @@ import org.w3c.dom.Element;
 @WithMockUser(username = "admin", roles = "ADMIN")
 class AdminProductFormTest {
 
-    private static final String FORM_ACTION = "//form[@method='post']/@action";
+    private static final String FORM_ACTION = "//main/form[@method='post']/@action";
     private static final String FIELD_ERROR = "//span[@class='error-text']";
     private static final String FORM_ERROR = "//div[@class='error-summary']/p";
     private static final String CREATE_LINK = "//a[@href='/admin/products/new']";

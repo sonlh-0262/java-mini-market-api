@@ -28,6 +28,14 @@ main, .footer {
     text-decoration: underline;
 }
 
+.logout {
+    margin-left: auto;
+}
+
+.inline {
+    display: inline;
+}
+
 table {
     width: 100%;
     margin-top: 16px;

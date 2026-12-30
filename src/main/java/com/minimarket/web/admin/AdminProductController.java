@@ -136,6 +136,22 @@ public class AdminProductController {
         return FORM_VIEW;
     }
 
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            productService.delete(id);
+            redirect.addFlashAttribute("message", "product.deleted");
+        } catch (DataIntegrityViolationException ex) {
+            if (!violates(ex, ConstraintKind.FOREIGN_KEY)) {
+                throw ex;
+            }
+            redirect.addFlashAttribute("message", "product.in-use");
+        } catch (ConcurrencyFailureException ex) {
+            redirect.addFlashAttribute("message", "product.locked");
+        }
+        return "redirect:/admin/products";
+    }
+
     @ExceptionHandler(InvalidFieldException.class)
     void badRequest(HttpServletResponse response) throws IOException {
         response.sendError(HttpStatus.BAD_REQUEST.value());

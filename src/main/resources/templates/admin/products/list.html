@@ -34,6 +34,9 @@
             <td th:text="${#numbers.formatDecimal(p.price, 1, 'POINT', p.price.stripTrailingZeros().scale() > 0 ? 2 : 0, 'COMMA')} + ' đ'">32.000 đ</td>
             <td sec:authorize="hasRole('ADMIN')">
                 <a th:href="@{/admin/products/{id}/edit(id=${p.id})}">Sửa</a>
+                <form th:action="@{/admin/products/{id}/delete(id=${p.id})}" method="post" class="inline">
+                    <button type="submit">Xóa</button>
+                </form>
             </td>
         </tr>
         </tbody>

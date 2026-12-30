@@ -1,9 +1,13 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
 <nav th:fragment="navbar(active)" class="navbar">
     <strong>Mini Market</strong>
     <a th:href="@{/admin/products}" th:classappend="${active == 'products'} ? 'active'">Sản phẩm</a>
+    <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post" class="logout">
+        <span sec:authentication="name">staff</span>
+        <button type="submit">Đăng xuất</button>
+    </form>
 </nav>
 
 <footer th:fragment="footer(year)" class="footer">

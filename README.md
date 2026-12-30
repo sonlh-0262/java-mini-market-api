@@ -264,6 +264,7 @@ Mở `http://localhost:8080/admin/products`, đăng nhập bằng `admin` hoặc
 - Form yêu cầu thực phẩm có hạn dùng, REST API thì không. Không đổi được mã và loại của sản phẩm đã có.
 - Form sửa mang `version` lúc mở. Sản phẩm đã đổi sau đó (kể cả tồn kho) thì không lưu, form báo lỗi kèm liên kết mở lại với dữ liệu mới nhất.
 - Nhà cung cấp được giữ nguyên khi sửa nhưng chưa chọn được trên form, đặt qua `PUT /api/products/{id}`.
+- `ADMIN` xóa sản phẩm ngay trên danh sách. Sản phẩm đã có phiếu kho hoặc đơn hàng thì được giữ lại kèm câu báo.
 - Ô tồn được tô đỏ khi tồn dưới 20. Đây là mốc hiển thị của trang, không liên quan tới ngưỡng cảnh báo `minimarket.stock.low-threshold`.
 - Lỗi 400, 403, 404, 405, 500 của trang hiện bằng HTML (`templates/error.html`), lỗi của `/api/**` vẫn là `ProblemDetail`.
 
@@ -430,3 +431,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 2: trùng mã | Dùng lỗi của `ProductService.create` và UNIQUE constraint thay cho gọi riêng `existsByCode` ở controller | Chấp nhận có chỉnh | Hai người thêm cùng mã cùng lúc vẫn thấy lỗi ở ô mã, không phải trang 500 | `codeTakenBetweenCheckAndInsertIsReportedOnField` |
 | Bài 2: sửa đồng thời | Form mang `version`, dùng lại kiểm tra của `ProductService.update` | Chấp nhận | Form mở từ trước không ghi đè tồn kho vừa thay đổi | `staleFormDoesNotOverwriteNewerStock` |
 | Bài 2: dữ liệu vào form | Không nhận dữ liệu từ header và tham số `id` | Chấp nhận | `@ModelAttribute` đọc cả header; `id` chỉ lấy từ đường dẫn | `requestHeaderAndIdParameterAreNotBound` |
+| Bài 3: nút Xóa | Gọi `ProductService.delete`, sản phẩm đã có phiếu hoặc đơn thì về danh sách kèm câu báo | Chấp nhận có chỉnh | Không xử lý khóa ngoại thì người dùng nhận trang 500 | `AdminProductRoleTest.productWithMovementIsKeptAndReported` |
+| Bài 3: phân quyền | Ẩn nút bằng `sec:authorize`, quyền thật vẫn ở `SecurityConfig` | Chấp nhận | Ẩn nút không chặn được request gửi bằng công cụ khác | `staffSeesNameButNoWriteControlsAndCannotDelete`, `adminDeletesOnlyWithCsrfToken` |
