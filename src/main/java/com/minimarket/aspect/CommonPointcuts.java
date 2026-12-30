@@ -8,7 +8,7 @@ public class CommonPointcuts {
     public void serviceLayer() {
     }
 
-    @Pointcut("execution(* com.minimarket.service.InventoryService.*Stock(..))")
+    @Pointcut("execution(com.minimarket.dto.StockChange com.minimarket.service.InventoryService.*(..))")
     public void stockChange() {
     }
 }

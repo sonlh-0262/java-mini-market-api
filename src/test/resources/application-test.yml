@@ -3,6 +3,8 @@ spring:
     url: ${TEST_DB_URL:jdbc:h2:mem:${random.uuid};DB_CLOSE_DELAY=-1}
     username: ${TEST_DB_USERNAME:sa}
     password: ${TEST_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
   jpa:
     hibernate:
       ddl-auto: ${TEST_DB_DDL_AUTO:create-drop}

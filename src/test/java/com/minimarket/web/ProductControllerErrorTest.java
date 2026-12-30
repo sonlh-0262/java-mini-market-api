@@ -21,17 +21,21 @@ import com.minimarket.exception.ProblemDetailSecurityHandler;
 import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.service.ProductService;
 import java.sql.SQLException;
+import java.util.List;
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
@@ -118,12 +122,20 @@ class ProductControllerErrorTest {
         assertThat(output).contains("WARN").doesNotContain("Duplicate entry");
     }
 
-    @Test
-    void optimisticLockFailureReturns409() throws Exception {
-        given(productService.create(any())).willThrow(new OptimisticLockingFailureException("stale"));
+    @ParameterizedTest
+    @MethodSource("concurrencyFailures")
+    void concurrencyFailureReturns409(ConcurrencyFailureException failure) throws Exception {
+        given(productService.create(any())).willThrow(failure);
 
         mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body(1)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Dữ liệu vừa được cập nhật"))
+                .andExpect(jsonPath("$.detail").value("Dữ liệu vừa được giao dịch khác cập nhật, vui lòng thử lại"));
+    }
+
+    private static List<ConcurrencyFailureException> concurrencyFailures() {
+        return List.of(new CannotAcquireLockException("deadlock"), new OptimisticLockingFailureException("stale"));
     }
 
     @Test

@@ -9,7 +9,9 @@ import com.minimarket.entity.Crockery;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.StockMovementRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -105,9 +107,10 @@ class InventoryServiceConcurrencyTest {
     static class SecondNodeConfig {
 
         @Bean
-        InventoryService secondNode(ProductRepository repo, ProductService productService) {
+        InventoryService secondNode(ProductRepository repo, ProductService productService,
+                                    StockMovementRepository movements) {
             return new InventoryService(repo, productService, event -> { },
-                    new StockProperties(5), product -> { });
+                    new StockProperties(5), product -> { }, movements, new InvoiceVerifier(), Clock.systemUTC());
         }
     }
 }

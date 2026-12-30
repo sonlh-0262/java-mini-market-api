@@ -56,7 +56,37 @@ create table app_user (
 
 create table orders (
     id bigint not null auto_increment primary key,
-    created_by varchar(50) not null
+    created_by varchar(50) not null,
+    created_at datetime(6) not null
+);
+
+create table order_items (
+    id bigint not null auto_increment primary key,
+    order_id bigint not null,
+    product_id bigint not null,
+    quantity int not null,
+    price decimal(12, 2) not null,
+    vat decimal(20, 0) not null,
+    foreign key (order_id) references orders (id),
+    foreign key (product_id) references products (id)
+);
+
+create table stock_movements (
+    id bigint not null auto_increment primary key,
+    type enum('IN', 'OUT') not null,
+    product_id bigint not null,
+    quantity int not null,
+    created_by varchar(50) not null,
+    created_at datetime(6) not null,
+    supplier_invoice_no varchar(50),
+    foreign key (product_id) references products (id)
+);
+
+create table audit_logs (
+    id bigint not null auto_increment primary key,
+    action varchar(50) not null,
+    detail varchar(255) not null,
+    created_at datetime(6) not null
 );
 
 create table shedlock (
