@@ -18,6 +18,7 @@ M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc
 M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, mã loại lỗi (`type`), câu lỗi thiếu hàng theo ngôn ngữ, `POST /api/stock-movements`.
 M4 (Bài 10): đăng nhập bằng HTTP Basic hoặc JWT, tài khoản trong bảng `app_user`, phân quyền `ADMIN`/`STAFF`.
 M4 (Bài 11): đặt hàng, nhập và xuất kho chạy trọn vẹn hoặc hủy toàn bộ trong một transaction.
+M5 (Bài 12): trang quản trị `/admin/products` bằng Thymeleaf, dùng chung service với REST API.
 
 ## Cách chạy
 
@@ -73,7 +74,7 @@ Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đ
 
 | Profile | Cơ sở dữ liệu | Schema | Dữ liệu mẫu |
 |---|---|---|---|
-| `dev` | MySQL trong Docker | `update` | 12 sản phẩm, 2 tài khoản |
+| `dev` | MySQL trong Docker | `update` | 25 sản phẩm, 2 tài khoản |
 | `test` | H2 trong bộ nhớ | `create-drop` | Không |
 | `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (cần thêm `JWT_SECRET`) | `validate`, bảng phải có sẵn | Không |
 
@@ -177,7 +178,7 @@ Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket
 
 VAT phải từ 0 đến 1, ngưỡng phải từ 0, thời hạn token từ 1 giây và phải ghi đơn vị (`1m`, `30m`); giá trị sai làm ứng dụng dừng khi khởi động.
 
-Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Hai tài khoản `admin`/`Admin@123` (`ADMIN`) và `staff`/`Staff@123` (`STAFF`) cũng được tạo nếu chưa có, chỉ dùng cho `dev`. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 4. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
+Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 25 sản phẩm mẫu (`TP001`–`TP009`, `SS001`–`SS008`, `DM001`–`DM008`), mã đang có được giữ nguyên. DB `dev` tạo trước Bài 12 vì vậy vẫn giữ tên và tồn cũ của `TP001`, `DM001`. Hai tài khoản `admin`/`Admin@123` (`ADMIN`) và `staff`/`Staff@123` (`STAFF`) cũng được tạo nếu chưa có, chỉ dùng cho `dev`. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 4. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
 
 ```bash
 docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "drop database if exists minimarket; create database minimarket character set utf8mb4 collate utf8mb4_0900_ai_ci"
@@ -225,15 +226,16 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 | `POST /api/orders` | 401 | Có | Có |
 | `GET /api/orders/{id}` | 401 | Chỉ đơn mình tạo | Có |
 | `/api/reports/**`, `/actuator/info` | 401 | 403 | Có |
-| `GET /admin/**` | 302 tới `/login` | Có | Có |
-| `/admin/**` với phương thức khác, kèm CSRF token | 302 tới `/login` | 403 | Có |
+| `GET /admin/products` | 302 tới `/login` | Có | Có |
+| `/admin/**` còn lại; phương thức ghi phải kèm CSRF token, thiếu trả 403 | 302 tới `/login` | 403 | Có |
+| `GET /css/**` | Có | Có | Có |
 | `/actuator/health`, `POST /api/auth/login`, `/.well-known/oauth-protected-resource` (Spring Security tự thêm) | Có | Có | Có |
 | URL không có trong bảng, `/api/categories/**` và `POST /api/auth/login` gọi bằng phương thức khác (kể cả `HEAD /api/categories/**`) | 401 | 403 | 403 |
 
 - Phương thức không có trong bảng ở đường dẫn khác theo luật của đường dẫn: `/api/products/**` cần `ADMIN` (kể cả `HEAD`); `/api/stock-movements`, `/api/orders/**`, `/api/reports/**`, `/api/me` kiểm quyền như đường dẫn đó rồi mới tới Spring MVC (`HEAD` xử lý như `GET`, phương thức lạ trả 405).
 - 401 và 403 của API là `ProblemDetail`, có `instance` và `timestamp` như các lỗi khác.
 - `ADMIN` có mọi quyền của `STAFF` (`RoleHierarchy`), nên quy tắc chung chỉ khai `STAFF`.
-- `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng. Trang quản trị làm ở Bài 12, hiện đăng nhập xong nhận 404.
+- `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng.
 - Frontend khác nguồn phải có trong `minimarket.cors.allowed-origins` (`dev`: `http://localhost:5173`; `prod`: mặc định không cho nguồn nào, đặt bằng `MINIMARKET_CORS_ALLOWEDORIGINS`). CORS chỉ chặn JavaScript trong trình duyệt, không thay cho đăng nhập.
 - API không tạo session và tắt CSRF. Trình duyệt vẫn có thể tự gửi lại tài khoản Basic đã nhập, nhưng trang khác nguồn không ghi được dữ liệu: `PUT`, `DELETE` và `POST` với `Content-Type: application/json` phải qua preflight CORS, còn `POST` từ form HTML bị trả 415. Endpoint `POST` mới phải nhận body JSON để giữ được điều này.
 
@@ -252,6 +254,14 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 - Đơn bị hủy vì thiếu hàng được ghi vào bảng `audit_logs` (`ORDER_FAILED`) bằng transaction riêng, nên bản ghi vẫn còn khi đơn rollback.
 - Lúc ghi bản đó, một request giữ hai kết nối CSDL. Vì vậy `spring.datasource.hikari.maximum-pool-size` (25) phải lớn hơn `server.tomcat.threads.max` (20); tăng số luồng thì tăng cả pool.
 - Hai người đặt cùng một sản phẩm thì người sau chờ người trước xong rồi mới kiểm tồn. Request thua khi CSDL phát hiện deadlock nhận 409 và có thể gửi lại.
+
+## Trang quản trị
+
+Mở `http://localhost:8080/admin/products`, đăng nhập bằng `admin` hoặc `staff`.
+
+- Danh sách xếp theo mã, 10 dòng mỗi trang, tìm theo tên hoặc mã bằng `keyword`. `page` từ 0, giá trị sai trả 400.
+- Ô tồn được tô đỏ khi tồn dưới 20. Đây là mốc hiển thị của trang, không liên quan tới ngưỡng cảnh báo `minimarket.stock.low-threshold`.
+- Lỗi 400, 403, 404, 405, 500 của trang hiện bằng HTML (`templates/error.html`), lỗi của `/api/**` vẫn là `ProblemDetail`.
 
 ## Hợp tác với AI
 
@@ -404,3 +414,11 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 5: `title` của lỗi 409 | `Concurrent update` khi client gửi `Accept-Language: en`, mặc định là tiếng Việt | Chấp nhận có chỉnh | Slide viết cứng tiếng Anh; review PR #5 yêu cầu `title` và `detail` cùng ngôn ngữ | `ConcurrentUpdateApiTest` |
 | Bài 5: `version` | Giữ `long` thay vì `Long` như đề | Chấp nhận có chỉnh | Cột `version` là `not null`, dòng mới bắt đầu từ 0 | `OptimisticLockingTest.savingStaleProductIsRejected` |
 | Review PR #7: đơn có nhiều dòng cùng mã | Gộp số lượng theo mã trước khi khóa | Chấp nhận có chỉnh | Kiểm từng dòng thì lỗi 409 và `audit_logs` ghi sai tồn. Reviewer đề xuất `Integer::sum`; đổi sang `long` vì tổng nhiều dòng có thể tràn `int` thành số dương nhỏ | `OrderApiTest.repeatedProductIsMergedIntoOneItem`, `repeatedProductIsCheckedByTotalQuantity`, đỏ trên code cũ |
+
+### Milestone M5 — Bài 12 (Thymeleaf)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: dữ liệu mẫu | Mở rộng `DevDataSeeder` thành 25 sản phẩm, TP001 tồn 50, DM001 tồn 10 | Chấp nhận | Đề cần ít nhất 25 sản phẩm; vẫn một cơ chế seed | `DevDataSeederTest` |
+| Bài 1: phân trang | Nhận `keyword`, `page`; cố định 10 dòng và xếp theo mã thay cho `Pageable` | Chấp nhận có chỉnh | `Pageable` cho client chọn `size`, `sort` tùy ý và đổi `page=-1` thành trang 0 | `AdminProductListTest.invalidPageReturns400` |
+| Bài 1: quyền xem | Chỉ mở `GET /admin/products` cho STAFF, phần còn lại của `/admin/**` cần ADMIN | Chấp nhận có chỉnh | Mẫu của slide mở `/admin/products/{id}`, khớp cả `/admin/products/new` | `AdminFormLoginTest` |

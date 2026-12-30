@@ -41,11 +41,13 @@ public class SecurityConfig {
     @Order(1)
     public SecurityFilterChain adminSecurity(HttpSecurity http) throws Exception {
         return http
-                .securityMatcher("/admin/**", "/login", "/logout", "/default-ui.css")
+                .securityMatcher("/admin/**", "/login", "/logout", "/default-ui.css", "/css/**")
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/admin/**").hasRole(STAFF)
+                        .requestMatchers(HttpMethod.GET, "/css/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/admin/products").hasRole(STAFF)
                         .anyRequest().hasRole(ADMIN))
-                .formLogin(form -> form.defaultSuccessUrl("/admin").withObjectPostProcessor(rethrowServiceErrors()))
+                .formLogin(form -> form.defaultSuccessUrl("/admin/products")
+                        .withObjectPostProcessor(rethrowServiceErrors()))
                 .build();
     }
 

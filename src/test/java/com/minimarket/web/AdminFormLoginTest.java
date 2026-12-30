@@ -65,10 +65,10 @@ class AdminFormLoginTest {
     @Test
     void formSessionOpensAdminButNotApi() throws Exception {
         MockHttpSession session = (MockHttpSession) mvc.perform(formLogin().user("staff").password("Staff@123"))
-                .andExpect(redirectedUrl("/admin"))
+                .andExpect(redirectedUrl("/admin/products"))
                 .andReturn().getRequest().getSession();
 
-        mvc.perform(get("/admin/products").session(session)).andExpect(status().isNotFound());
+        mvc.perform(get("/admin/products").session(session)).andExpect(status().isOk());
         mvc.perform(get("/api/products").session(session)).andExpect(status().isUnauthorized());
     }
 
@@ -90,7 +90,7 @@ class AdminFormLoginTest {
     @WithMockUser(roles = "ADMIN")
     void adminWriteNeedsCsrfToken() throws Exception {
         mvc.perform(post("/admin/products")).andExpect(status().isForbidden());
-        mvc.perform(post("/admin/products").with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post("/admin/products").with(csrf())).andExpect(status().isMethodNotAllowed());
     }
 
     @Test

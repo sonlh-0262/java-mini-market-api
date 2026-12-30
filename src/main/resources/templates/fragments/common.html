@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<nav th:fragment="navbar(active)" class="navbar">
+    <strong>Mini Market</strong>
+    <a th:href="@{/admin/products}" th:classappend="${active == 'products'} ? 'active'">Sản phẩm</a>
+</nav>
+
+<footer th:fragment="footer(year)" class="footer">
+    <p>© <span th:text="${year}">2026</span> Mini Market</p>
+</footer>
+</body>
+</html>

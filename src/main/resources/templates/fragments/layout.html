@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(title, active, content)">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title th:replace="${title}">Mini Market Admin</title>
+    <link rel="stylesheet" th:href="@{/css/admin.css}"/>
+</head>
+<body>
+<nav th:replace="~{fragments/common :: navbar(${active})}"></nav>
+<main th:replace="${content}">Nội dung trang</main>
+<footer th:replace="~{fragments/common :: footer(${#temporals.year(#temporals.createNow())})}"></footer>
+</body>
+</html>
