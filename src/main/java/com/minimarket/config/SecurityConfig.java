@@ -36,53 +36,73 @@ public class SecurityConfig {
 
     private static final String ADMIN = Role.ADMIN.name();
     private static final String STAFF = Role.STAFF.name();
+    private static final RequestMatcher PUBLIC = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher("/error"),
+            PathPatternRequestMatcher.withDefaults().matcher("/actuator/health"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login"));
 
     @Bean
     @Order(1)
     public SecurityFilterChain adminSecurity(HttpSecurity http) throws Exception {
         return http
-                .securityMatcher("/admin/**", "/login", "/logout", "/default-ui.css", "/css/**")
+                .securityMatcher("/admin/**", "/login", "/logout", "/access-denied", "/css/**")
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/login", "/logout", "/access-denied").permitAll()
                         .requestMatchers(HttpMethod.GET, "/css/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/admin/products").hasRole(STAFF)
-                        .anyRequest().hasRole(ADMIN))
-                .formLogin(form -> form.defaultSuccessUrl("/admin/products")
+                        .requestMatchers("/admin/**").hasRole(ADMIN)
+                        .anyRequest().denyAll())
+                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/admin/products")
                         .withObjectPostProcessor(rethrowServiceErrors()))
+                .exceptionHandling(errors -> errors.accessDeniedPage("/access-denied"))
                 .build();
     }
 
     @Bean
+    @Order(2)
     public SecurityFilterChain apiSecurity(HttpSecurity http, ProblemDetailSecurityHandler problemHandler)
             throws Exception {
-        RequestMatcher publicApi = new OrRequestMatcher(
-                PathPatternRequestMatcher.withDefaults().matcher("/error"),
-                PathPatternRequestMatcher.withDefaults().matcher("/actuator/health"),
-                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login"));
-        DefaultBearerTokenResolver bearerToken = new DefaultBearerTokenResolver();
-        return http
-                .csrf(AbstractHttpConfigurer::disable)
-                .cors(Customizer.withDefaults())
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        return stateless(http.securityMatcher("/api/**"), problemHandler)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(publicApi).permitAll()
-                        .requestMatchers("/actuator/**").hasRole(ADMIN)
+                        .requestMatchers(PUBLIC).permitAll()
                         .requestMatchers("/api/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**").hasRole(STAFF)
                         .requestMatchers("/api/products/**").hasRole(ADMIN)
                         .requestMatchers("/api/stock-movements/**", "/api/orders/**").hasRole(STAFF)
                         .requestMatchers("/api/reports/**").hasRole(ADMIN)
                         .anyRequest().denyAll())
+                .build();
+    }
+
+    @Bean
+    @Order(3)
+    public SecurityFilterChain defaultSecurity(HttpSecurity http, ProblemDetailSecurityHandler problemHandler)
+            throws Exception {
+        return stateless(http, problemHandler)
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(PUBLIC).permitAll()
+                        .requestMatchers("/actuator/**").hasRole(ADMIN)
+                        .anyRequest().denyAll())
+                .build();
+    }
+
+    private static HttpSecurity stateless(HttpSecurity http, ProblemDetailSecurityHandler problemHandler)
+            throws Exception {
+        DefaultBearerTokenResolver bearerToken = new DefaultBearerTokenResolver();
+        return http
+                .csrf(AbstractHttpConfigurer::disable)
+                .cors(Customizer.withDefaults())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(problemHandler))
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .bearerTokenResolver(request ->
-                                publicApi.matches(request) ? null : bearerToken.resolve(request))
+                                PUBLIC.matches(request) ? null : bearerToken.resolve(request))
                         .jwt(Customizer.withDefaults())
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(problemHandler)
-                        .accessDeniedHandler(problemHandler))
-                .build();
+                        .accessDeniedHandler(problemHandler));
     }
 
     private static ObjectPostProcessor<UsernamePasswordAuthenticationFilter> rethrowServiceErrors() {

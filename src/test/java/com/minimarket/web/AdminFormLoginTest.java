@@ -6,9 +6,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.xpath;
 
 import com.minimarket.fixtures.M4UserFixture;
 import org.junit.jupiter.api.AfterEach;
@@ -51,7 +53,10 @@ class AdminFormLoginTest {
                 .andExpect(redirectedUrl("/login"));
         mvc.perform(get("/login"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("name=\"_csrf\"")));
+                .andExpect(xpath("//main/form[@action='/login']/input[@name='_csrf']").exists())
+                .andExpect(xpath("//input[@name='username']").exists())
+                .andExpect(xpath("//input[@name='password'][@type='password']").exists())
+                .andExpect(xpath("//main/p").doesNotExist());
     }
 
     @Test
@@ -77,7 +82,20 @@ class AdminFormLoginTest {
         mvc.perform(formLogin().user("staff").password("sai")).andExpect(redirectedUrl("/login?error"));
         mvc.perform(get("/login?error"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("alert-danger")));
+                .andExpect(content().string(containsString("Sai tên đăng nhập hoặc mật khẩu.")));
+    }
+
+    @Test
+    void logoutShowsMessageOnForm() throws Exception {
+        mvc.perform(get("/login?logout"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Bạn đã đăng xuất.")));
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void openingLogoutUrlReturnsToList() throws Exception {
+        mvc.perform(get("/logout")).andExpect(redirectedUrl("/admin/products"));
     }
 
     @Test
@@ -96,6 +114,17 @@ class AdminFormLoginTest {
     @Test
     @WithMockUser(roles = "STAFF")
     void staffCannotWriteAdminPages() throws Exception {
-        mvc.perform(post("/admin/products").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/admin/products").with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(forwardedUrl("/access-denied"));
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void accessDeniedPageAnswersForwardedPost() throws Exception {
+        mvc.perform(post("/access-denied").with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(xpath("//nav[@class='navbar']").exists())
+                .andExpect(content().string(containsString("Bạn không có quyền thực hiện thao tác này")));
     }
 }

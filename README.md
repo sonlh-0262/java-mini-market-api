@@ -228,14 +228,15 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 | `/api/reports/**`, `/actuator/info` | 401 | 403 | Có |
 | `GET /admin/products` | 302 tới `/login` | Có | Có |
 | `/admin/**` còn lại; phương thức ghi phải kèm CSRF token, thiếu trả 403 | 302 tới `/login` | 403 | Có |
-| `GET /css/**` | Có | Có | Có |
+| `GET /css/**`, `/login`, `/access-denied`; `GET /logout` chỉ chuyển về danh sách, đăng xuất bằng nút trên trang | Có | Có | Có |
 | `/actuator/health`, `POST /api/auth/login`, `/.well-known/oauth-protected-resource` (Spring Security tự thêm) | Có | Có | Có |
 | URL không có trong bảng, `/api/categories/**` và `POST /api/auth/login` gọi bằng phương thức khác (kể cả `HEAD /api/categories/**`) | 401 | 403 | 403 |
 
 - Phương thức không có trong bảng ở đường dẫn khác theo luật của đường dẫn: `/api/products/**` cần `ADMIN` (kể cả `HEAD`); `/api/stock-movements`, `/api/orders/**`, `/api/reports/**`, `/api/me` kiểm quyền như đường dẫn đó rồi mới tới Spring MVC (`HEAD` xử lý như `GET`, phương thức lạ trả 405).
 - 401 và 403 của API là `ProblemDetail`, có `instance` và `timestamp` như các lỗi khác.
 - `ADMIN` có mọi quyền của `STAFF` (`RoleHierarchy`), nên quy tắc chung chỉ khai `STAFF`.
-- `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng.
+- Có ba chuỗi bảo mật, dùng chuỗi đầu tiên khớp đường dẫn: trang quản trị, `/api/**`, rồi phần còn lại (`/actuator/**`, URL lạ). Hai chuỗi sau cùng cách đăng nhập.
+- `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302, sai quyền hoặc thiếu CSRF token thì hiện trang `access-denied` với status 403. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng.
 - Frontend khác nguồn phải có trong `minimarket.cors.allowed-origins` (`dev`: `http://localhost:5173`; `prod`: mặc định không cho nguồn nào, đặt bằng `MINIMARKET_CORS_ALLOWEDORIGINS`). CORS chỉ chặn JavaScript trong trình duyệt, không thay cho đăng nhập.
 - API không tạo session và tắt CSRF. Trình duyệt vẫn có thể tự gửi lại tài khoản Basic đã nhập, nhưng trang khác nguồn không ghi được dữ liệu: `PUT`, `DELETE` và `POST` với `Content-Type: application/json` phải qua preflight CORS, còn `POST` từ form HTML bị trả 415. Endpoint `POST` mới phải nhận body JSON để giữ được điều này.
 
@@ -266,7 +267,7 @@ Mở `http://localhost:8080/admin/products`, đăng nhập bằng `admin` hoặc
 - Nhà cung cấp được giữ nguyên khi sửa nhưng chưa chọn được trên form, đặt qua `PUT /api/products/{id}`.
 - `ADMIN` xóa sản phẩm ngay trên danh sách. Sản phẩm đã có phiếu kho hoặc đơn hàng thì được giữ lại kèm câu báo.
 - Ô tồn được tô đỏ khi tồn dưới 20. Đây là mốc hiển thị của trang, không liên quan tới ngưỡng cảnh báo `minimarket.stock.low-threshold`.
-- Lỗi 400, 403, 404, 405, 500 của trang hiện bằng HTML (`templates/error.html`), lỗi của `/api/**` vẫn là `ProblemDetail`.
+- Lỗi 400, 404, 405, 500 của trang hiện bằng HTML (`templates/error.html`), lỗi 403 hiện `templates/access-denied.html`, lỗi của `/api/**` vẫn là `ProblemDetail`.
 
 ## Hợp tác với AI
 
@@ -433,3 +434,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 2: dữ liệu vào form | Không nhận dữ liệu từ header và tham số `id` | Chấp nhận | `@ModelAttribute` đọc cả header; `id` chỉ lấy từ đường dẫn | `requestHeaderAndIdParameterAreNotBound` |
 | Bài 3: nút Xóa | Gọi `ProductService.delete`, sản phẩm đã có phiếu hoặc đơn thì về danh sách kèm câu báo | Chấp nhận có chỉnh | Không xử lý khóa ngoại thì người dùng nhận trang 500 | `AdminProductRoleTest.productWithMovementIsKeptAndReported` |
 | Bài 3: phân quyền | Ẩn nút bằng `sec:authorize`, quyền thật vẫn ở `SecurityConfig` | Chấp nhận | Ẩn nút không chặn được request gửi bằng công cụ khác | `staffSeesNameButNoWriteControlsAndCannotDelete`, `adminDeletesOnlyWithCsrfToken` |
+| Bài 4: chuỗi cho API | `securityMatcher("/api/**")` và thêm chuỗi thứ ba cho phần còn lại | Chấp nhận có chỉnh | Chỉ có hai chuỗi như slide thì `/actuator/info` và URL lạ không qua bộ lọc nào | `SecurityApiTest`, `ActuatorDefaultTest` |
+| Bài 4: trang từ chối truy cập | `@RequestMapping` thay cho `@GetMapping` | Chấp nhận có chỉnh | Spring Security forward giữ nguyên method, `POST` bị từ chối sẽ ra 405 thay vì 403 | `AdminFormLoginTest.accessDeniedPageAnswersForwardedPost` |

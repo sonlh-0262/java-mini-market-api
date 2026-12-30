@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, 'login', ~{::main})}">
+<head>
+    <title th:text="#{login.title}">Đăng nhập</title>
+</head>
+<body>
+<main>
+    <h1 th:text="#{login.title}">Đăng nhập</h1>
+    <p th:if="${param.error}" th:text="#{login.error}" class="error-text">Sai tên đăng nhập hoặc mật khẩu.</p>
+    <p th:if="${param.logout}" th:text="#{login.logged-out}">Bạn đã đăng xuất.</p>
+    <form th:action="@{/login}" method="post">
+        <div class="form-group">
+            <label for="username" th:text="#{login.username}">Tên đăng nhập</label>
+            <input type="text" id="username" name="username" autocomplete="username" autofocus="autofocus"/>
+        </div>
+        <div class="form-group">
+            <label for="password" th:text="#{login.password}">Mật khẩu</label>
+            <input type="password" id="password" name="password" autocomplete="current-password"/>
+        </div>
+        <button type="submit" th:text="#{login.title}">Đăng nhập</button>
+    </form>
+</main>
+</body>
+</html>

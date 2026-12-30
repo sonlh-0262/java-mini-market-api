@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, null, ~{::main})}">
+<head>
+    <title th:text="#{access.denied.title}">Từ chối truy cập</title>
+</head>
+<body>
+<main>
+    <h1 th:text="#{access.denied.title}">Từ chối truy cập</h1>
+    <p th:text="#{access.denied}">Bạn không có quyền thực hiện thao tác này</p>
+    <a th:href="@{/admin/products}" th:text="#{product.list.back}">Về danh sách sản phẩm</a>
+</main>
+</body>
+</html>
