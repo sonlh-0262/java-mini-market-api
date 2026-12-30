@@ -64,6 +64,7 @@ class AdminProductListTest {
                 .andExpect(xpath("//tbody/tr[10]/td[1]").string("10"))
                 .andExpect(xpath("//tr[td='DM001']/td[4][@class='low-stock']").string("10"))
                 .andExpect(xpath("//tr[td='DM001']/td[5]").string("1.290.000 đ"))
+                .andExpect(xpath("//tr[td='DM001']/td[6]").string(""))
                 .andExpect(xpath("//tr[td='TP001']/td[4][@class='low-stock']").doesNotExist())
                 .andExpect(xpath("//a[@class='active']").string("Sản phẩm"));
     }
@@ -100,6 +101,12 @@ class AdminProductListTest {
         mvc.perform(get("/admin/products").param("keyword", "không có"))
                 .andExpect(xpath("//table").doesNotExist())
                 .andExpect(content().string(containsString("Không tìm thấy sản phẩm nào.")));
+    }
+
+    @Test
+    void expiryDateIsShownAsDayMonthYear() throws Exception {
+        mvc.perform(get("/admin/products").param("keyword", "TP001"))
+                .andExpect(xpath("//tr[td='TP001']/td[6]").string("15/01/2027"));
     }
 
     @Test

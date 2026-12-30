@@ -246,7 +246,7 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 - `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `threshold` (từ 0), không gửi thì dùng `minimarket.stock.low-threshold`; tồn ít nhất xếp trước.
 - Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
 - Mọi lỗi này có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
-- Lỗi thiếu hàng, lỗi không tìm thấy sản phẩm và lỗi 409 do hai request cùng cập nhật theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
+- Mọi câu lỗi của `/api/**` theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`).
 - `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu được lưu vào bảng `stock_movements` cùng transaction với tồn kho, kèm người gọi và giờ tạo. Mỗi dòng của đơn hàng cũng tạo một phiếu `OUT` trong cùng transaction.
 - Phiếu nhập có thể gửi thêm `supplierInvoiceNo` (tối đa 50 ký tự, không có ký tự xuống dòng). Số để trống hoặc bắt đầu bằng `ERR` trả 400, không lưu phiếu và không đổi tồn. Phiếu xuất bỏ qua trường này.
 - Sản phẩm đã có phiếu nhập, xuất hoặc đơn hàng thì `DELETE` trả 409.
@@ -267,6 +267,7 @@ Mở `http://localhost:8080/admin/products`, đăng nhập bằng `admin` hoặc
 - Nhà cung cấp được giữ nguyên khi sửa nhưng chưa chọn được trên form, đặt qua `PUT /api/products/{id}`.
 - `ADMIN` xóa sản phẩm ngay trên danh sách. Sản phẩm đã có phiếu kho hoặc đơn hàng thì được giữ lại kèm câu báo.
 - Ô tồn được tô đỏ khi tồn dưới 20. Đây là mốc hiển thị của trang, không liên quan tới ngưỡng cảnh báo `minimarket.stock.low-threshold`.
+- Trang quản trị dùng tiếng Việt, đổi bằng `?lang=en` hoặc `?lang=vi`; lựa chọn lưu trong session nên mất khi đăng xuất. Thêm câu mới thì thêm vào cả `messages.properties` và `messages_en.properties`.
 - Lỗi 400, 404, 405, 500 của trang hiện bằng HTML (`templates/error.html`), lỗi 403 hiện `templates/access-denied.html`, lỗi của `/api/**` vẫn là `ProblemDetail`.
 
 ## Hợp tác với AI
@@ -436,3 +437,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 3: phân quyền | Ẩn nút bằng `sec:authorize`, quyền thật vẫn ở `SecurityConfig` | Chấp nhận | Ẩn nút không chặn được request gửi bằng công cụ khác | `staffSeesNameButNoWriteControlsAndCannotDelete`, `adminDeletesOnlyWithCsrfToken` |
 | Bài 4: chuỗi cho API | `securityMatcher("/api/**")` và thêm chuỗi thứ ba cho phần còn lại | Chấp nhận có chỉnh | Chỉ có hai chuỗi như slide thì `/actuator/info` và URL lạ không qua bộ lọc nào | `SecurityApiTest`, `ActuatorDefaultTest` |
 | Bài 4: trang từ chối truy cập | `@RequestMapping` thay cho `@GetMapping` | Chấp nhận có chỉnh | Spring Security forward giữ nguyên method, `POST` bị từ chối sẽ ra 405 thay vì 403 | `AdminFormLoginTest.accessDeniedPageAnswersForwardedPost` |
+| Bài 5: `LocaleResolver` | Session cho trang quản trị, `Accept-Language` cho `/api/**` | Chấp nhận có chỉnh | `SessionLocaleResolver` như slide làm API bỏ qua `Accept-Language`; interceptor cho mọi URL thì `/api/**?lang=en` tạo session | `AdminLanguageTest` |
+| Bài 5: bản tiếng Anh | Dịch toàn bộ `messages.properties` | Chấp nhận có chỉnh | Dịch một phần thì một trang hoặc một lỗi trộn hai ngôn ngữ | `MessageBundleTest` |

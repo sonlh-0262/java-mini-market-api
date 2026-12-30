@@ -28,6 +28,11 @@ main, .footer {
     text-decoration: underline;
 }
 
+.navbar span {
+    display: inline-flex;
+    gap: 8px;
+}
+
 .logout {
     margin-left: auto;
 }

@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" th:lang="#{page.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8"/>
-    <title th:text="|Lỗi ${status}|">Lỗi</title>
+    <title th:text="#{error.title(${status})}">Lỗi</title>
     <link rel="stylesheet" th:href="@{/css/admin.css}"/>
 </head>
 <body>
 <main>
-    <h1 th:text="|Lỗi ${status}|">Lỗi</h1>
+    <h1 th:text="#{error.title(${status})}">Lỗi</h1>
     <th:block th:switch="${status}">
-        <p th:case="400">Yêu cầu không hợp lệ.</p>
-        <p th:case="404">Không tìm thấy trang hoặc sản phẩm này.</p>
-        <p th:case="405">Địa chỉ này không mở trực tiếp được.</p>
+        <p th:case="400" th:text="#{error.400}">Yêu cầu không hợp lệ.</p>
+        <p th:case="404" th:text="#{error.404}">Không tìm thấy trang hoặc sản phẩm này.</p>
+        <p th:case="405" th:text="#{error.405}">Địa chỉ này không mở trực tiếp được.</p>
         <p th:case="*" th:text="#{server.error}">Hệ thống gặp lỗi, vui lòng thử lại sau</p>
     </th:block>
     <a th:href="@{/admin/products}" th:text="#{product.list.back}">Về danh sách sản phẩm</a>

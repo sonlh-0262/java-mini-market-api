@@ -129,7 +129,7 @@ public class AdminProductController {
         } catch (ConflictException ex) {
             result.reject(ex.getKey(), ex.getArgs(), null);
         } catch (OptimisticLockingFailureException ex) {
-            result.reject("product.version.stale");
+            result.reject("product.edit-conflict");
         } catch (ConcurrencyFailureException ex) {
             result.reject("product.locked");
         }

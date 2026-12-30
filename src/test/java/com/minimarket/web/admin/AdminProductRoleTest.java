@@ -67,7 +67,7 @@ class AdminProductRoleTest {
         MockHttpSession session = login("staff", "Staff@123");
         HtmlPage list = list(session);
 
-        assertThat(list.text("//nav[@class='navbar']//span")).isEqualTo("staff");
+        assertThat(list.text("//form[@action='/logout']/span")).isEqualTo("staff");
         assertThat(list.count(DELETE_FORM)).isZero();
 
         submitDelete(session, "TP101", list.text(LOGOUT_TOKEN), 403);
@@ -79,7 +79,7 @@ class AdminProductRoleTest {
         MockHttpSession session = login("admin", "Admin@123");
         HtmlPage list = list(session);
 
-        assertThat(list.text("//nav[@class='navbar']//span")).isEqualTo("admin");
+        assertThat(list.text("//form[@action='/logout']/span")).isEqualTo("admin");
         assertThat(list.count(DELETE_FORM)).isEqualTo(10);
         assertThat(list.count(DELETE_FORM + "/input[@name='_csrf']")).isEqualTo(10);
 

@@ -179,6 +179,7 @@ class AdminProductFormTest {
 
         assertThat(page.text(FORM_ACTION)).isEqualTo("/admin/products/" + id);
         assertThat(page.text("//input[@name='quantity']/@value")).isEqualTo("7");
+        assertThat(page.count("//nav[@class='navbar']//a[text()='EN']")).isZero();
         assertThat(page.text(FIELD_ERROR)).isEqualTo("Tên sản phẩm không được để trống");
         assertThat(fixture.productCount()).isEqualTo(25);
         assertThat(fixture.product("DM001").getQuantity()).isEqualTo(10);
@@ -210,7 +211,7 @@ class AdminProductFormTest {
         submit("/admin/products/" + id, first).andExpect(status().isFound());
         HtmlPage page = HtmlPage.of(submit("/admin/products/" + id, second).andExpect(status().isOk()));
 
-        assertThat(page.text(FORM_ERROR)).isEqualTo("Sản phẩm đã thay đổi sau khi bạn đọc, vui lòng tải lại");
+        assertThat(page.text(FORM_ERROR)).isEqualTo("Sản phẩm vừa được người khác cập nhật. Hãy tải lại để xem dữ liệu mới.");
         assertThat(page.text("//div[@class='error-summary']/a/@href")).isEqualTo("/admin/products/" + id + "/edit");
         assertThat(fixture.product("DM001").getQuantity()).isEqualTo(8);
         assertThat(fixture.product("DM001").getPrice()).isEqualByComparingTo("1290000");
