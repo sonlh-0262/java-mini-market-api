@@ -1,6 +1,6 @@
 package com.minimarket.entity;
 
-import com.minimarket.exception.BusinessException;
+import com.minimarket.exception.InvalidFieldException;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
@@ -33,10 +33,10 @@ public class Electronics extends Product {
 
     private void updateElectronics(Integer warrantyMonths, Double powerKw) {
         if (warrantyMonths != null && warrantyMonths < 0) {
-            throw new BusinessException("electronics.warranty.non-negative");
+            throw new InvalidFieldException("warrantyMonths", "electronics.warranty.non-negative");
         }
         if (powerKw != null && (powerKw < 0 || !Double.isFinite(powerKw))) {
-            throw new BusinessException("electronics.power.non-negative");
+            throw new InvalidFieldException("powerKw", "electronics.power.non-negative");
         }
         this.warrantyMonths = warrantyMonths;
         this.powerKw = powerKw;

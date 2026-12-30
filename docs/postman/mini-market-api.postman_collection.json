@@ -3,6 +3,21 @@
     "name": "Mini Market API - Products",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{username}}",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{password}}",
+        "type": "string"
+      }
+    ]
+  },
   "item": [
     {
       "name": "Lấy danh mục thực phẩm",
@@ -575,7 +590,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/api/khong-ton-tai"
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}/khong-ton-tai"
       },
       "event": [
         {
@@ -618,12 +633,492 @@
           }
         }
       ]
+    },
+    {
+      "name": "Tài khoản đang đăng nhập",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"ROLE_ADMIN\", () => pm.expect(pm.response.json().authorities).to.include(\"ROLE_ADMIN\"));",
+              "pm.test(\"Không tạo session\", () => pm.expect(pm.response.headers.has(\"Set-Cookie\")).to.be.false);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Không đăng nhập",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"WWW-Authenticate\", () => pm.expect(pm.response.headers.filter(h => h.key === \"WWW-Authenticate\").map(h => h.value).join()).to.include(\"Basic realm\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "STAFF xem hàng",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{staffUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{staffPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "STAFF xóa hàng",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{staffUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{staffPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "STAFF xem báo cáo VAT",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{staffUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{staffPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/vat"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADMIN xem báo cáo VAT",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/vat"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Đủ 3 loại hàng\", () => pm.expect(Object.keys(pm.response.json().byType)).to.have.lengthOf(3));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "URL ngoài ma trận quyền",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/khong-ton-tai"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Preflight từ frontend quản trị",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "OPTIONS",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "http://localhost:5173"
+          },
+          {
+            "key": "Access-Control-Request-Method",
+            "value": "PUT"
+          },
+          {
+            "key": "Access-Control-Request-Headers",
+            "value": "authorization, content-type, if-match"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Allow-Origin\", () => pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(\"http://localhost:5173\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Preflight từ nguồn lạ",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "OPTIONS",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "http://evil.example"
+          },
+          {
+            "key": "Access-Control-Request-Method",
+            "value": "PUT"
+          },
+          {
+            "key": "Access-Control-Request-Headers",
+            "value": "authorization, content-type, if-match"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Không có Allow-Origin\", () => pm.expect(pm.response.headers.has(\"Access-Control-Allow-Origin\")).to.be.false);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Đơn hàng không tồn tại",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/orders/0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Đăng nhập JWT bằng staff",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"staff\", \"password\": \"Staff@123\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"tokenType\", () => pm.expect(body.tokenType).to.eql(\"Bearer\"));",
+              "pm.collectionVariables.set(\"staffToken\", body.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Đăng nhập JWT sai mật khẩu",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"staff\", \"password\": \"sai\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"detail\", () => pm.expect(pm.response.json().detail).to.eql(\"Sai tên đăng nhập hoặc mật khẩu\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Token STAFF đọc hàng",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Token STAFF xóa hàng",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/products/{{tp001Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"ProblemDetail\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    pm.expect(pm.response.json().instance).to.eql(pm.variables.replaceIn(\"/api/products/{{tp001Id}}\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Token bị sửa",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{staffToken}}x",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/products"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"invalid_token\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"error=\\\"invalid_token\\\"\"));",
+              "pm.test(\"ProblemDetail\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    pm.expect(pm.response.json().instance).to.eql(pm.variables.replaceIn(\"/api/products\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Báo cáo VAT không đăng nhập",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/vat"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"ProblemDetail\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    pm.expect(pm.response.json().instance).to.eql(pm.variables.replaceIn(\"/api/reports/vat\"));",
+              "});"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://localhost:8080"
+    },
+    {
+      "key": "username",
+      "value": "admin"
+    },
+    {
+      "key": "password",
+      "value": "Admin@123"
+    },
+    {
+      "key": "staffUsername",
+      "value": "staff"
+    },
+    {
+      "key": "staffPassword",
+      "value": "Staff@123"
     },
     {
       "key": "foodCategoryId",

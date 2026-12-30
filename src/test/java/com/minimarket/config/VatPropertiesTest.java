@@ -18,7 +18,8 @@ class VatPropertiesTest {
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withUserConfiguration(PropertiesConfig.class)
             .withPropertyValues("minimarket.vat.food=0.05", "minimarket.vat.crockery=0.08",
-                    "minimarket.vat.electronics=0.10");
+                    "minimarket.vat.electronics=0.10",
+                    "minimarket.jwt.secret=test-only-secret-not-for-real-use-1234", "minimarket.jwt.ttl=30m");
 
     @Test
     void rateIsSelectedByType() {

@@ -16,6 +16,7 @@ M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` ch
 M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
 M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
 M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, mã loại lỗi (`type`), câu lỗi thiếu hàng theo ngôn ngữ, `POST /api/stock-movements`.
+M4 (Bài 10): đăng nhập bằng HTTP Basic hoặc JWT, tài khoản trong bảng `app_user`, phân quyền `ADMIN`/`STAFF`.
 
 ## Cách chạy
 
@@ -39,19 +40,31 @@ Cần Docker và JDK 21. Thay `<password>`, `<root-password>` bằng mật khẩ
    docker exec -e MYSQL_PWD=<password> minimarket-mysql mysqladmin ping -h 127.0.0.1 -uminimarket_app
    ```
 
-3. Chạy ứng dụng tại `http://localhost:8080`:
+3. Tạo khóa ký JWT `<jwt-secret>` (tối thiểu 32 byte, thiếu thì ứng dụng dừng khi khởi động):
 
    ```bash
-   DB_PASSWORD=<password> ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   openssl rand -base64 48
    ```
 
    Trên PowerShell:
 
    ```powershell
-   $env:DB_PASSWORD="<password>"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+   $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
    ```
 
-Có thể ghi `DB_PASSWORD=<password>` vào file `.env` ở gốc repo (đã có trong `.gitignore`) thay cho biến môi trường.
+4. Chạy ứng dụng tại `http://localhost:8080`:
+
+   ```bash
+   DB_PASSWORD=<password> JWT_SECRET=<jwt-secret> ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
+
+   Trên PowerShell:
+
+   ```powershell
+   $env:DB_PASSWORD="<password>"; $env:JWT_SECRET="<jwt-secret>"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+   ```
+
+Có thể ghi `DB_PASSWORD=<password>` và `JWT_SECRET=<jwt-secret>`, mỗi giá trị một dòng, vào file `.env` ở gốc repo (đã có trong `.gitignore`) thay cho biến môi trường.
 
 Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đặt thêm `DB_URL` (mặc định `jdbc:mysql://localhost:3306/minimarket`) và `DB_USERNAME` (mặc định `minimarket_app`).
 
@@ -59,9 +72,9 @@ Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đ
 
 | Profile | Cơ sở dữ liệu | Schema | Dữ liệu mẫu |
 |---|---|---|---|
-| `dev` | MySQL trong Docker | `update` | 12 sản phẩm |
+| `dev` | MySQL trong Docker | `update` | 12 sản phẩm, 2 tài khoản |
 | `test` | H2 trong bộ nhớ | `create-drop` | Không |
-| `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | `validate`, bảng phải có sẵn | Không |
+| `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (cần thêm `JWT_SECRET`) | `validate`, bảng phải có sẵn | Không |
 
 `prod` bật kèm `prod-db` và `prod-log`, ghi log ra `logs/mini-market-api.log`, đổi đường dẫn bằng `LOG_FILE`.
 
@@ -71,24 +84,25 @@ Chạy file jar phải đặt `SPRING_PROFILES_ACTIVE`; không đặt thì ứng
 
 ```bash
 ./mvnw package
-SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:mysql://localhost:3306/minimarket DB_USERNAME=minimarket_app DB_PASSWORD=<password> java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
+SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:mysql://localhost:3306/minimarket DB_USERNAME=minimarket_app DB_PASSWORD=<password> JWT_SECRET=<jwt-secret> java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
 ```
 
 Trên PowerShell:
 
 ```powershell
-$env:SPRING_PROFILES_ACTIVE="prod"; $env:DB_URL="jdbc:mysql://localhost:3306/minimarket"; $env:DB_USERNAME="minimarket_app"; $env:DB_PASSWORD="<password>"
+$env:SPRING_PROFILES_ACTIVE="prod"; $env:DB_URL="jdbc:mysql://localhost:3306/minimarket"; $env:DB_USERNAME="minimarket_app"; $env:DB_PASSWORD="<password>"; $env:JWT_SECRET="<jwt-secret>"
 java -jar target/mini-market-api-0.0.1-SNAPSHOT.jar
 ```
 
 ### Chạy cả MySQL và API bằng Docker Compose
 
-Mật khẩu nằm trong `secrets/`, thư mục này không được commit.
+Mật khẩu và khóa JWT nằm trong `secrets/`, thư mục này không được commit.
 
 ```bash
 mkdir -p secrets
 printf '<password>' > secrets/db_password.txt
 printf '<root-password>' > secrets/db_root_password.txt
+printf '<jwt-secret>' > secrets/jwt_secret.txt
 ./mvnw package
 docker compose up -d --build
 ```
@@ -99,6 +113,7 @@ Trên PowerShell, tạo file bằng:
 New-Item -ItemType Directory -Force secrets
 Set-Content -NoNewline -Encoding ascii secrets/db_password.txt '<password>'
 Set-Content -NoNewline -Encoding ascii secrets/db_root_password.txt '<root-password>'
+Set-Content -NoNewline -Encoding ascii secrets/jwt_secret.txt '<jwt-secret>'
 ```
 
 API chạy profile `prod`, bảng được tạo từ [db/schema.sql](db/schema.sql) khi volume còn trống. Đổi entity thì sửa cả file này; với volume đã có, tự chạy `alter table` tương ứng, hoặc `docker compose down -v` nếu **bỏ được toàn bộ dữ liệu**.
@@ -117,7 +132,22 @@ docker compose exec -e MYSQL_PWD=<password> db mysql -uminimarket_app -e "alter 
 docker compose up -d --force-recreate --no-deps api
 ```
 
-Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` và `/actuator/info`.
+`prod` không có sẵn tài khoản. Tạo hash BCrypt cho mật khẩu của `ADMIN` đầu tiên, rồi mở `mysql` trong container:
+
+```bash
+docker run --rm httpd:2.4-alpine htpasswd -nbBC 10 admin '<admin-password>'
+docker compose exec -e MYSQL_PWD=<password> db mysql -uminimarket_app minimarket
+```
+
+Chạy câu sau tại dấu nhắc `mysql>`, `<hash>` là phần sau `admin:` của lệnh đầu:
+
+```sql
+insert into app_user (username, password, role, enabled) values ('admin', '<hash>', 'ADMIN', 1);
+```
+
+DB `prod` tạo trước Bài 10 thì ứng dụng dừng vì thiếu bảng `app_user`, `orders`: chạy hai câu `create table` tương ứng trong [db/schema.sql](db/schema.sql) một lần.
+
+Kiểm tra ứng dụng: `curl http://localhost:8080/actuator/health` (không cần đăng nhập); `/actuator/info` cần tài khoản `ADMIN`.
 
 Cảnh báo tồn thấp có hai công tắc riêng, dùng chung ngưỡng `minimarket.stock.low-threshold`:
 
@@ -128,7 +158,7 @@ Cảnh báo tồn thấp có hai công tắc riêng, dùng chung ngưỡng `mini
 
 Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket.stock.scan-cron`. Chạy nhiều instance chung CSDL thì mỗi lượt chỉ một instance quét, nhờ khóa trong bảng `shedlock`. Khóa được giữ ít nhất 5 phút, nên lịch dày hơn 5 phút sẽ bị bỏ lượt.
 
-Đổi VAT và ngưỡng tồn kho không cần build lại:
+Đổi VAT, ngưỡng tồn kho và thời hạn token không cần build lại:
 
 | Key | Mặc định | Biến môi trường |
 |---|---|---|
@@ -136,10 +166,11 @@ Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket
 | `minimarket.vat.crockery` | 0.10 | `MINIMARKET_VAT_CROCKERY` |
 | `minimarket.vat.electronics` | 0.10 | `MINIMARKET_VAT_ELECTRONICS` |
 | `minimarket.stock.low-threshold` | 5 | `MINIMARKET_STOCK_LOWTHRESHOLD` |
+| `minimarket.jwt.ttl` | 30m | `MINIMARKET_JWT_TTL` |
 
-VAT phải từ 0 đến 1, ngưỡng phải từ 0; giá trị sai làm ứng dụng dừng khi khởi động.
+VAT phải từ 0 đến 1, ngưỡng phải từ 0, thời hạn token từ 1 giây và phải ghi đơn vị (`1m`, `30m`); giá trị sai làm ứng dụng dừng khi khởi động.
 
-Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 3. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
+Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Hai tài khoản `admin`/`Admin@123` (`ADMIN`) và `staff`/`Staff@123` (`STAFF`) cũng được tạo nếu chưa có, chỉ dùng cho `dev`. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 4. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
 
 ```bash
 docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "drop database if exists minimarket; create database minimarket character set utf8mb4 collate utf8mb4_0900_ai_ci"
@@ -166,13 +197,44 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/minimarket_test TEST_DB_USERNAME=minimar
 | `GET /api/categories/{id}/products?page=&size=&sort=` | 200, `content` + `page` | 400, 404 |
 | `GET /api/reports/low-stock?page=&size=&sort=` | 200, `content` + `page` | 400 |
 | `POST /api/stock-movements` | 200, tồn trước và sau | 400, 404 không có sản phẩm, 409 thiếu tồn, 415 |
+| `GET /api/reports/vat` | 200, tiền VAT của hàng tồn: `byType` theo loại, `total` | |
+| `GET /api/orders/{id}` | 200, `id` và `createdBy` | 403 đơn của người khác, 404 |
+| `POST /api/auth/login` | 200, `accessToken`, `tokenType`, `expiresIn` (giây) | 400, 401 sai tài khoản, 415 |
+| `GET /api/me` | 200, `username` và `authorities` (chỉ gồm `ROLE_*`) của người đang đăng nhập | |
+
+Mỗi request đăng nhập bằng một trong hai cách, sai quyền trả 403:
+
+- **HTTP Basic:** `curl -u admin:Admin@123 http://localhost:8080/api/me`. Thiếu hoặc sai trả 401 kèm hai header `WWW-Authenticate`: `Basic` và `Bearer`.
+- **JWT:** gửi `{"username":"staff","password":"Staff@123"}` tới `POST /api/auth/login`, rồi gửi `Authorization: Bearer <accessToken>`. Token sai hoặc hết hạn trả 401 kèm `WWW-Authenticate: Bearer error="invalid_token"`. Các đường dẫn công khai (`/api/auth/login`, `/actuator/health`) bỏ qua token gửi kèm, nên token cũ không chặn việc đăng nhập lại.
+
+Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản chỉ có tác dụng khi token hết hạn. Đổi `JWT_SECRET` làm mọi token đang dùng mất hiệu lực. Chưa giới hạn số lần đăng nhập sai, nên cần chặn ở proxy trước khi mở `prod` ra ngoài.
+
+| Request | Không đăng nhập | STAFF | ADMIN |
+|---|---|---|---|
+| `GET /api/products/**`, `GET /api/categories/**` | 401 | Có | Có |
+| `POST`, `PUT`, `DELETE /api/products/**` | 401 | 403 | Có |
+| `/api/stock-movements` | 401 | Có | Có |
+| `GET /api/orders/{id}` | 401 | Chỉ đơn mình tạo | Có |
+| `/api/reports/**`, `/actuator/info` | 401 | 403 | Có |
+| `GET /admin/**` | 302 tới `/login` | Có | Có |
+| `/admin/**` với phương thức khác, kèm CSRF token | 302 tới `/login` | 403 | Có |
+| `/actuator/health`, `POST /api/auth/login`, `/.well-known/oauth-protected-resource` (Spring Security tự thêm) | Có | Có | Có |
+| URL không có trong bảng, `/api/categories/**` và `POST /api/auth/login` gọi bằng phương thức khác (kể cả `HEAD /api/categories/**`) | 401 | 403 | 403 |
+
+- Phương thức không có trong bảng ở đường dẫn khác theo luật của đường dẫn: `/api/products/**` cần `ADMIN` (kể cả `HEAD`); `/api/stock-movements`, `/api/orders/**`, `/api/reports/**`, `/api/me` kiểm quyền như đường dẫn đó rồi mới tới Spring MVC (`HEAD` xử lý như `GET`, phương thức lạ trả 405).
+- 401 và 403 của API là `ProblemDetail`, có `instance` và `timestamp` như các lỗi khác.
+- `ADMIN` có mọi quyền của `STAFF` (`RoleHierarchy`), nên quy tắc chung chỉ khai `STAFF`.
+- `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng. Trang quản trị làm ở Bài 12, hiện đăng nhập xong nhận 404.
+- Frontend khác nguồn phải có trong `minimarket.cors.allowed-origins` (`dev`: `http://localhost:5173`; `prod`: mặc định không cho nguồn nào, đặt bằng `MINIMARKET_CORS_ALLOWEDORIGINS`). CORS chỉ chặn JavaScript trong trình duyệt, không thay cho đăng nhập.
+- Chưa có API đặt hàng: bảng `orders` mới có `id` và `created_by`, phần dòng hàng, tổng tiền và trừ tồn làm ở Bài 11.
+- API không tạo session và tắt CSRF. Trình duyệt vẫn có thể tự gửi lại tài khoản Basic đã nhập, nhưng trang khác nguồn không ghi được dữ liệu: `PUT`, `DELETE` và `POST` với `Content-Type: application/json` phải qua preflight CORS, còn `POST` từ form HTML bị trả 415. Endpoint `POST` mới phải nhận body JSON để giữ được điều này.
 
 - `page` từ 0; `size` mặc định 20, từ 1 đến 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
 - `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `minimarket.stock.low-threshold`, tồn ít nhất xếp trước.
 - Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
-- Mọi lỗi có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
+- Mọi lỗi này có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
 - Lỗi thiếu hàng và lỗi không tìm thấy sản phẩm theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
 - `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu nhập, xuất chưa được lưu, sẽ thêm ở Bài 11 cùng transaction với tồn kho.
 
@@ -279,3 +341,29 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 4: `messages_en.properties` | Thêm `spring.web.locale: vi`; audit và log luôn dùng tiếng Việt | Chấp nhận có chỉnh | Không có mặc định thì request thiếu `Accept-Language` nhận ngôn ngữ của máy chủ, và nội dung audit đổi theo client | `StockMovementApiTest`, `ErrorMessageResolverTest` |
 | Bài 5: `ProductControllerErrorTest` | Chuyển các test lỗi đang có trong `ProductControllerTest` sang đây rồi bổ sung; lỗi 409 thiếu hàng test ở `StockMovementControllerTest` (đề gọi là `InventoryController`) | Chấp nhận có chỉnh | Không lặp test ở hai file; `spring-boot-starter-webmvc-test` đã có từ Bài 7 | Xóa handler của `ProductNotFoundException` thì test 404 đỏ |
 | Review PR #5: `title` 404 viết cứng, `detail` nối bằng `, and `, câu lỗi đổi theo từng request | Lấy `title` từ `messages.properties`, nối bằng `; `, sắp lỗi theo trường rồi theo mã ràng buộc | Chấp nhận có chỉnh | Thêm cả `detail` 404 bản tiếng Anh, nếu không client `en` nhận `title` tiếng Anh và `detail` tiếng Việt | `ProductApiTest.fieldBreakingTwoConstraintsAlwaysHasSameError` chạy 20 lần, đỏ trên code cũ |
+
+### Milestone M4 — Bài 10 (Security)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: tài khoản mẫu | Thêm vào `DevDataSeeder`, tạo theo từng `username` còn thiếu | Chấp nhận có chỉnh | Đề nêu một `CommandLineRunner` riêng; repo chỉ giữ một cơ chế seed. Kiểm từng tài khoản nên bảng đã có `admin` vẫn được bổ sung `staff` | `DevDataSeederTest.seedAddsMissingUsersAndKeepsChangedPassword` |
+| Bài 1: `GET /api/me` | Trả DTO `CurrentUserResponse` thay cho `Map` chứa `GrantedAuthority` | Chấp nhận | Không lộ cấu trúc của Spring Security. Security 7 tự thêm `FACTOR_*` theo cách đăng nhập, phần này được lọc bỏ sau review PR #6 | `SecurityApiTest` |
+| Bài 2: URL ngoài ma trận | `anyRequest().denyAll()`; riêng `/actuator/**` cho `ADMIN` | Chấp nhận có chỉnh | Cấu hình mẫu chặn luôn `/actuator/info` đang dùng. Không khai `/api/suppliers`, `/api/users` vì chưa có endpoint | `SecurityApiTest.roleMatrix` |
+| Bài 2: `GET /api/reports/vat` | `ReportService.vatReport` cộng `vatOf` của từng sản phẩm theo loại | Chấp nhận có chỉnh | Đề đặt trong `InventoryService`; phép tính và làm tròn VAT đã nằm ở `ReportService` | `ReportApiTest.vatIsTotalledByType` |
+| Bài 2: tắt CSRF | Tắt cho API, ghi lý do ở mục API | Chấp nhận | `STATELESS` không đủ để bỏ CSRF vì trình duyệt nhớ tài khoản Basic; phần chặn là preflight CORS và 415 | `ProductApiTest.wrongContentTypeReturns415` |
+| Bài 3: `createdBy` của đơn hàng | Tạo `Order` tối thiểu và `GET /api/orders/{id}`, chưa làm đặt hàng | Chấp nhận có chỉnh | Đề giả định `Order` đã có; cấu trúc đơn chưa được chốt và đặt hàng thuộc Bài 11 | `OrderApiTest` |
+| Bài 3: `@PreAuthorize` cho báo cáo VAT | Đặt ở `ReportService.vatReport`; test mở URL bằng một `SecurityFilterChain` ưu tiên cao hơn | Chấp nhận | Kiểm được lớp service từ chối mà không phải sửa tạm code | `ReportMethodSecurityTest`; đỏ khi xóa `@PreAuthorize` hoặc handler `AccessDeniedException` |
+| Bài 3: CORS | Nguồn đọc từ cấu hình; thêm `If-Match`, `If-None-Match`, cho đọc `ETag`, `Location` | Chấp nhận có chỉnh | Mẫu của slide thiếu các header này nên frontend không `PUT` được sản phẩm | `SecurityApiTest`: `preflightFromAdminFrontendIsAllowedWithoutLogin`, `frontendCanReadEtag` |
+| Tự review Bài 10: DB lỗi lúc đăng nhập | `AuthenticationServiceException` trả 500 và ghi log ERROR (HTTP Basic trả `ProblemDetail`); chỉ sai tài khoản mới trả 401 | Chấp nhận | Trước đó mất kết nối DB cũng trả 401, client tưởng sai mật khẩu | `LoginOutageTest` |
+| Tự review Bài 10: `Accept` không hỗ trợ | Khai `produces` JSON cho `POST`, `PUT` | Chấp nhận | Trước đó dữ liệu đã ghi rồi mới trả 406, client gửi lại sẽ trừ kho hai lần | `unsupportedAcceptIsRejectedBeforeStockChanges`, `unsupportedAcceptIsRejectedBeforeWriting` |
+| Bài 4: thay HTTP Basic bằng JWT | Giữ HTTP Basic, thêm Bearer trong cùng `SecurityFilterChain` | Chấp nhận có chỉnh | Đề ghi "thay", nhưng yêu cầu A2 là thêm JWT mà không phá HTTP Basic | `JwtApiTest`, `SecurityApiTest` |
+| Bài 4: token hết hạn | `JwtTimestampValidator(Duration.ZERO)` | Chấp nhận có chỉnh | Mặc định cho lệch 60 giây nên token 1 phút dùng được gần 2 phút | `JwtApiTest.tokenIsRejectedRightAfterExpiry` |
+| Bài 4: claim `roles` | Chỉ lấy quyền có tiền tố `ROLE_` | Chấp nhận có chỉnh | Security 7 thêm `FACTOR_PASSWORD`; mẫu của slide đưa cả giá trị này vào token | `JwtApiTest.loginReturnsTokenWithRoleAndExpiry` |
+| Bài 4: `JWT_SECRET` | Thiếu hoặc ngắn hơn 32 byte thì dừng khi khởi động, câu lỗi không in khóa | Chấp nhận | Không có khóa mặc định trong repo; khóa ngắn chỉ lộ lỗi lúc đăng nhập | `JwtPropertiesTest` |
+| Bài 5: `ProblemDetailSecurityHandler` | Để `BearerTokenAuthenticationEntryPoint` ghi header rồi mới ghi body | Chấp nhận có chỉnh | Mẫu của slide luôn ghi `WWW-Authenticate: Bearer` nên mất `error="invalid_token"` | `JwtApiTest.changedPayloadOrSignatureIsRejected`, `ProductSecurityTest` |
+| Bài 5: `RoleHierarchy` | Không khai `MethodSecurityExpressionHandler` như slide | Chấp nhận có chỉnh | Spring Security 7 tự dùng bean `RoleHierarchy` cho method security | `ProductSecurityTest.adminFollowsMatrix`; bỏ bean `RoleHierarchy` thì đỏ |
+| Bài 5: `/admin/**` | Thêm chain riêng dùng form login và CSRF, chưa có trang | Chấp nhận | Đề yêu cầu kiểm API không bị chuyển hướng và `/admin/**` giữ CSRF; trang thuộc Bài 12 | `AdminFormLoginTest`; đảo thứ tự hai chain thì đỏ |
+| Tự review Bài 5: DB lỗi lúc đăng nhập bằng form | Ném tiếp `AuthenticationServiceException`, trả 500 thay vì "Invalid credentials" | Chấp nhận | Cùng lỗi đã sửa cho HTTP Basic và JWT | `LoginOutageTest`, `AdminFormLoginTest.wrongPasswordShowsErrorOnForm` |
+| Review PR #5: lỗi 400 thiếu `errors` | `InvalidFieldException` mang tên trường cho `sort`, `page` quá lớn, ngày, `categoryId`, `supplierId` | Chấp nhận | Client dựa vào `errors` để báo đúng ô nhập sai | `ProductApiTest`: `invalidParameterIsNamedInDetail`, `invalidBodyValueNamesField` |
+| Review PR #6: token cũ chặn đăng nhập lại | `BearerTokenResolver` bỏ qua token ở đường dẫn công khai, dùng chung matcher với `permitAll` | Chấp nhận | Frontend tự gắn token vào mọi request vẫn đăng nhập lại được | `JwtApiTest.oldTokenDoesNotBlockPublicEndpoints`, đỏ trên code cũ |
+| Review PR #6: `/api/me` khác nhau theo cách đăng nhập | Chỉ trả `ROLE_*`, dùng chung `AuthService.roleAuthorities` với token | Chấp nhận | Client nhận cùng một JSON với HTTP Basic và JWT | `SecurityApiTest.meReturnsLoggedInUser`, `JwtApiTest.meReturnsSameAuthoritiesAsBasicLogin` |

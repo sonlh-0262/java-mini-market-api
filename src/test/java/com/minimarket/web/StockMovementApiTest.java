@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -28,6 +29,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(roles = "ADMIN")
 class StockMovementApiTest {
 
     @Autowired
@@ -129,6 +131,14 @@ class StockMovementApiTest {
         assertThat(product("DM001").getId()).isNotEqualTo(oldId);
         assertThat(product("DM001").getQuantity()).isEqualTo(2);
         assertThat(auditLog.findAll().getLast().code()).isEqualTo("id=" + oldId);
+    }
+
+    @Test
+    void unsupportedAcceptIsRejectedBeforeStockChanges() throws Exception {
+        assertProblem(mvc.perform(movement("OUT", fixture.productId("DM001"), 1)
+                .accept(MediaType.APPLICATION_XML)), 406);
+
+        assertThat(product("DM001").getQuantity()).isEqualTo(2);
     }
 
     private ResultActions move(String type, Long productId, int quantity) throws Exception {

@@ -15,6 +15,7 @@ import com.minimarket.entity.ProductType;
 import com.minimarket.entity.Supplier;
 import com.minimarket.exception.BusinessException;
 import com.minimarket.exception.ConflictException;
+import com.minimarket.exception.InvalidFieldException;
 import com.minimarket.exception.NotFoundException;
 import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.repository.CategoryRepository;
@@ -207,12 +208,12 @@ public class ProductService {
 
     private Category category(Long id) {
         return categoryRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("category.not-found", id.toString()));
+                .orElseThrow(() -> new InvalidFieldException("categoryId", "category.not-found", id.toString()));
     }
 
     private Supplier supplier(Long id) {
         return id == null ? null : supplierRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("supplier.not-found", id.toString()));
+                .orElseThrow(() -> new InvalidFieldException("supplierId", "supplier.not-found", id.toString()));
     }
 
     private static Pageable safePageable(Pageable pageable) {
@@ -222,7 +223,7 @@ public class ProductService {
         PageRequest safePageable = PageRequest.of(pageable.getPageNumber(),
                 Math.min(pageable.getPageSize(), MAX_PAGE_SIZE), Sort.by(orders).and(Sort.by("id")));
         if (safePageable.getOffset() > Integer.MAX_VALUE) {
-            throw new BusinessException("product.page.invalid");
+            throw new InvalidFieldException("page", "product.page.invalid");
         }
         return safePageable;
     }
@@ -234,7 +235,7 @@ public class ProductService {
 
     private static Sort.Order sortOrder(String field, Sort.Direction direction) {
         if (field == null || !SORT_FIELDS.contains(field)) {
-            throw new BusinessException("product.sort.invalid", field);
+            throw new InvalidFieldException("sort", "product.sort.invalid", field);
         }
         return new Sort.Order(direction, field);
     }

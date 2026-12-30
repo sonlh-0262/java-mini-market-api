@@ -1,6 +1,7 @@
 package com.minimarket.entity;
 
 import com.minimarket.exception.BusinessException;
+import com.minimarket.exception.InvalidFieldException;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
 import jakarta.persistence.Entity;
@@ -81,9 +82,9 @@ public abstract class Product {
         }
     }
 
-    static void requireValidYear(LocalDate date) {
+    static void requireValidYear(String field, LocalDate date) {
         if (date != null && (date.getYear() < 1000 || date.getYear() > 9999)) {
-            throw new BusinessException("product.date.year-range");
+            throw new InvalidFieldException(field, "product.date.year-range");
         }
     }
 

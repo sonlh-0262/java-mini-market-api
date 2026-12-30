@@ -1,6 +1,7 @@
 package com.minimarket.web;
 
 import com.minimarket.dto.ProductResponse;
+import com.minimarket.dto.VatReport;
 import com.minimarket.service.ProductService;
 import com.minimarket.service.ReportService;
 import jakarta.validation.constraints.Max;
@@ -23,6 +24,11 @@ public class ReportController {
 
     public ReportController(ReportService reportService) {
         this.reportService = reportService;
+    }
+
+    @GetMapping("/vat")
+    public VatReport vat() {
+        return reportService.vatReport();
     }
 
     @GetMapping("/low-stock")

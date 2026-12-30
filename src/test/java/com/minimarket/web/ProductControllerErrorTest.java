@@ -14,7 +14,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.minimarket.config.JwtConfig;
+import com.minimarket.config.SecurityConfig;
 import com.minimarket.exception.ErrorMessageResolver;
+import com.minimarket.exception.ProblemDetailSecurityHandler;
 import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.service.ProductService;
 import java.sql.SQLException;
@@ -34,6 +37,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.stereotype.Controller;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -42,8 +46,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @WebMvcTest(ProductController.class)
 @ActiveProfiles("test")
-@Import({ErrorMessageResolver.class, ProductControllerErrorTest.PageController.class})
+@Import({ErrorMessageResolver.class, JwtConfig.class, ProblemDetailSecurityHandler.class,
+        SecurityConfig.class,
+        ProductControllerErrorTest.PageController.class})
 @ExtendWith(OutputCaptureExtension.class)
+@WithMockUser(roles = "ADMIN")
 class ProductControllerErrorTest {
 
     @Autowired
@@ -88,7 +95,7 @@ class ProductControllerErrorTest {
 
     @Test
     void viewControllerErrorIsNotTurnedIntoProblem() {
-        assertThatThrownBy(() -> mvc.perform(get("/page"))).hasRootCauseInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> mvc.perform(get("/api/products/page"))).hasRootCauseInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -176,7 +183,7 @@ class ProductControllerErrorTest {
     @Controller
     static class PageController {
 
-        @GetMapping("/page")
+        @GetMapping("/api/products/page")
         String page() {
             throw new IllegalStateException("page");
         }

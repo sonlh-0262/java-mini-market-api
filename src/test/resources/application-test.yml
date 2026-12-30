@@ -17,5 +17,9 @@ logging:
     root: warn
     com.minimarket: warn
 minimarket:
+  cors:
+    allowed-origins: http://localhost:5173
+  jwt:
+    secret: test-only-secret-not-for-real-use-1234
   stock:
     scan-cron: "-"

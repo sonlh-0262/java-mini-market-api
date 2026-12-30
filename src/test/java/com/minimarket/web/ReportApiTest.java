@@ -17,12 +17,14 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(roles = "ADMIN")
 class ReportApiTest {
 
     @Autowired
@@ -42,6 +44,27 @@ class ReportApiTest {
     @AfterEach
     void tearDown() {
         fixture.clear();
+    }
+
+    @Test
+    void vatIsTotalledByType() throws Exception {
+        mvc.perform(get("/api/reports/vat"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.byType.FOOD").value(19200))
+                .andExpect(jsonPath("$.byType.CROCKERY").value(270000))
+                .andExpect(jsonPath("$.byType.ELECTRONICS").value(258000))
+                .andExpect(jsonPath("$.total").value(547200));
+    }
+
+    @Test
+    void vatWithoutProductsIsZeroForEveryType() throws Exception {
+        products.deleteAllInBatch();
+
+        mvc.perform(get("/api/reports/vat"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.byType.length()").value(3))
+                .andExpect(jsonPath("$.byType.FOOD").value(0))
+                .andExpect(jsonPath("$.total").value(0));
     }
 
     @Test
