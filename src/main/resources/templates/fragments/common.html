@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<nav th:fragment="navbar(active)" class="navbar">
+    <strong>Mini Market</strong>
+    <a th:href="@{/admin/products}" th:classappend="${active == 'products'} ? 'active'"
+       th:text="#{nav.products}">Sản phẩm</a>
+    <span th:if="${active != null and (productForm == null or !#fields.hasErrors('${productForm.*}'))}">
+        <a th:each="lang : ${#strings.arraySplit('vi,en', ',')}"
+           th:href="${keyword == null} ? |?lang=${lang}|
+                   : @{/admin/products(keyword=${keyword}, page=${page.number}, lang=${lang})}"
+           th:text="${#strings.toUpperCase(lang)}">VI</a>
+    </span>
+    <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post" class="logout">
+        <span sec:authentication="name">staff</span>
+        <button type="submit" th:text="#{nav.logout}">Đăng xuất</button>
+    </form>
+</nav>
+
+<footer th:fragment="footer(year)" class="footer">
+    <p>© <span th:text="${year}">2026</span> Mini Market</p>
+</footer>
+
+<div th:fragment="field(name, type)" class="form-group">
+    <label th:for="${name}" th:text="#{|productForm.${name}|}">Tên trường</label>
+    <input th:type="${type}" th:field="*{__${name}__}" th:errorclass="is-invalid" step="any"/>
+    <span th:if="${#fields.hasErrors(name)}" th:errors="*{__${name}__}" class="error-text">Lỗi</span>
+</div>
+</body>
+</html>

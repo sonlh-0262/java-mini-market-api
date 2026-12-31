@@ -13,6 +13,7 @@ import com.minimarket.entity.Product;
 import com.minimarket.entity.ProductType;
 import com.minimarket.fixtures.M3RestFixture;
 import com.minimarket.repository.ProductRepository;
+import java.time.LocalDate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,7 +102,8 @@ class QuantityChangeAlertTest {
     private void updateQuantity(int quantity) {
         Product milk = products.findByCode("TP001").orElseThrow();
         productService.update(milk.getId(), new ProductRequest("TP001", milk.getName(), ProductType.FOOD, quantity,
-                milk.getPrice(), fixture.categoryId("Thực phẩm"), null, null, null, null, null, null, null),
+                milk.getPrice(), fixture.categoryId("Thực phẩm"), null, LocalDate.parse("2027-12-01"),
+                null, null, null, null, null),
                 milk.getVersion());
     }
 }

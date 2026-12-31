@@ -48,7 +48,7 @@ public class M3RestFixture {
         Category food = categories.findByName("Thực phẩm").orElseThrow();
         products.saveAll(IntStream.rangeClosed(1, count)
                 .mapToObj(i -> new Food("TP%d".formatted(100 + i), "Hàng mẫu " + i, 10,
-                        BigDecimal.valueOf(i * 1000L), food, null, null, null))
+                        BigDecimal.valueOf(i * 1000L), food, null, LocalDate.parse("2027-12-01"), null))
                 .toList());
     }
 

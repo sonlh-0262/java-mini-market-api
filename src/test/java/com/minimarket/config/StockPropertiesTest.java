@@ -20,6 +20,7 @@ class StockPropertiesTest {
     @Test
     void bindsFromYamlAndOverride() {
         assertThat(stock.lowThreshold()).isEqualTo(1);
+        assertThat(stock.highlightThreshold()).isEqualTo(20);
         assertThat(vat.food()).isEqualByComparingTo("0.05");
     }
 }

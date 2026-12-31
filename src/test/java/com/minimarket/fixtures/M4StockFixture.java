@@ -10,6 +10,7 @@ import com.minimarket.repository.OrderRepository;
 import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.StockMovementRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -35,7 +36,8 @@ public class M4StockFixture {
         Category food = categories.save(new Category("Thực phẩm"));
         Category electronics = categories.save(new Category("Điện máy"));
         products.saveAll(List.of(
-                new Food("TP001", "Sữa tươi Vinamilk", 50, new BigDecimal("32000"), food, null, null, null),
+                new Food("TP001", "Sữa tươi Vinamilk", 50, new BigDecimal("32000"), food,
+                        null, LocalDate.parse("2027-12-01"), null),
                 new Electronics("DM001", "Nồi cơm điện", 10, new BigDecimal("1290000"), electronics, 12, 0.7)));
     }
 

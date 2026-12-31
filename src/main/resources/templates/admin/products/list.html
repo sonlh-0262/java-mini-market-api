@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: layout(~{::title}, 'products', ~{::main})}">
+<head>
+    <title th:text="#{nav.products}">Sản phẩm</title>
+</head>
+<body>
+<main>
+    <h1 th:text="#{product.list.title}">Danh sách sản phẩm</h1>
+    <form th:action="@{/admin/products}" method="get">
+        <input type="search" name="keyword" th:value="${keyword}" placeholder="Tìm theo tên hoặc mã"
+               th:placeholder="#{product.list.search.hint}"/>
+        <button type="submit" th:text="#{product.list.search}">Tìm</button>
+    </form>
+    <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/products/new}"
+       th:text="#{product.form.create}">Thêm sản phẩm</a>
+
+    <p th:if="${page.empty}" th:text="#{product.list.empty}">Không tìm thấy sản phẩm nào.</p>
+    <table th:unless="${page.empty}">
+        <thead>
+        <tr>
+            <th th:text="#{product.list.number}">STT</th>
+            <th th:text="#{productForm.code}">Mã sản phẩm</th>
+            <th th:text="#{productForm.name}">Tên sản phẩm</th>
+            <th th:text="#{productForm.quantity}">Số lượng tồn</th>
+            <th th:text="#{productForm.price}">Đơn giá</th>
+            <th th:text="#{productForm.expDate}">Hạn dùng</th>
+            <th sec:authorize="hasRole('ADMIN')"></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="p, stat : ${page.content}">
+            <td th:text="${page.number * page.size + stat.count}">1</td>
+            <td th:text="${p.code}">TP001</td>
+            <td th:text="${p.name}">Sữa tươi 1L</td>
+            <td th:text="${p.quantity}" th:classappend="${p.quantity < highlightThreshold} ? 'low-stock'">50</td>
+            <td th:text="${#numbers.formatDecimal(p.price, 1, 'POINT', p.price.stripTrailingZeros().scale() > 0 ? 2 : 0, 'COMMA')} + ' đ'">32.000 đ</td>
+            <td th:text="${#temporals.format(p.expDate, 'dd/MM/yyyy')}">15/01/2027</td>
+            <td sec:authorize="hasRole('ADMIN')">
+                <a th:href="@{/admin/products/{id}/edit(id=${p.id})}" th:text="#{product.list.edit}">Sửa</a>
+                <form th:action="@{/admin/products/{id}/delete(id=${p.id})}" method="post" class="inline">
+                    <button type="submit" th:text="#{product.list.delete}">Xóa</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <nav th:if="${page.totalPages > 1}" class="pagination">
+        <a th:if="${page.hasPrevious()}"
+           th:href="@{/admin/products(keyword=${keyword}, page=${page.number - 1})}"
+           th:text="#{product.list.previous}">Trước</a>
+        <span th:text="#{product.list.page(${page.number + 1}, ${page.totalPages})}">Trang 1/3</span>
+        <a th:if="${page.hasNext()}"
+           th:href="@{/admin/products(keyword=${keyword}, page=${page.number + 1})}"
+           th:text="#{product.list.next}">Sau</a>
+    </nav>
+</main>
+</body>
+</html>

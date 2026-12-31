@@ -55,7 +55,8 @@ class LowStockAlertTest {
         jdbc.update("update shedlock set lock_until = '2000-01-01 00:00:00'");
         Category food = categories.save(new Category("Thực phẩm"));
         Category crockery = categories.save(new Category("Đồ sứ"));
-        repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
+        repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food,
+                null, LocalDate.parse("2027-12-01"), null));
         repo.save(new Crockery("SS001", "Bát sứ Minh Long", 60, new BigDecimal("45000"), crockery,
                 "Minh Long", LocalDate.parse("2026-11-01")));
     }

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, 'products', ~{::main})}">
+<head>
+    <title th:text="${productForm.id == null} ? #{product.form.create} : #{product.form.edit}">Thêm sản phẩm</title>
+</head>
+<body>
+<main>
+    <h1 th:text="${productForm.id == null} ? #{product.form.create} : #{product.form.edit}">Thêm sản phẩm</h1>
+    <form th:action="${productForm.id == null} ? @{/admin/products} : @{/admin/products/{id}(id=${productForm.id})}"
+          th:object="${productForm}" method="post">
+        <div th:if="${#fields.hasAnyErrors()}" class="error-summary">
+            <strong th:text="#{product.form.errors}">Có lỗi xảy ra!</strong>
+            <p th:each="error : ${#fields.globalErrors()}" th:text="${error}">Lỗi chung</p>
+            <a th:if="${productForm.id != null and #fields.hasGlobalErrors()}"
+               th:href="@{/admin/products/{id}/edit(id=${productForm.id})}"
+               th:text="#{product.form.reload}">Mở lại với dữ liệu mới nhất</a>
+        </div>
+        <input type="hidden" th:field="*{version}"/>
+
+        <div th:replace="~{fragments/common :: field('code', 'text')}"></div>
+        <div th:replace="~{fragments/common :: field('name', 'text')}"></div>
+
+        <fieldset class="form-group">
+            <legend th:text="#{productForm.type}">Loại hàng</legend>
+            <label th:each="type : ${productTypes}">
+                <input type="radio" th:field="*{type}" th:value="${type}" th:errorclass="is-invalid"/>
+                <span th:text="#{|productType.${type}|}">Thực phẩm</span>
+            </label>
+            <span th:if="${#fields.hasErrors('type')}" th:errors="*{type}" class="error-text">Lỗi</span>
+        </fieldset>
+
+        <div class="form-group">
+            <label for="categoryId" th:text="#{productForm.categoryId}">Danh mục</label>
+            <select th:field="*{categoryId}" th:errorclass="is-invalid">
+                <option value="" th:text="#{product.form.category.choose}">-- Chọn danh mục --</option>
+                <option th:each="category : ${categories}" th:value="${category.id}"
+                        th:text="${category.name}">Thực phẩm</option>
+            </select>
+            <span th:if="${#fields.hasErrors('categoryId')}" th:errors="*{categoryId}" class="error-text">Lỗi</span>
+        </div>
+
+        <div th:replace="~{fragments/common :: field('quantity', 'number')}"></div>
+        <div th:replace="~{fragments/common :: field('price', 'number')}"></div>
+
+        <h2 th:text="#{productType.FOOD}">Thực phẩm</h2>
+        <div th:replace="~{fragments/common :: field('mfgDate', 'date')}"></div>
+        <div th:replace="~{fragments/common :: field('expDate', 'date')}"></div>
+        <div class="form-group">
+            <label for="supplierId" th:text="#{productForm.supplierId}">Nhà cung cấp</label>
+            <select th:field="*{supplierId}" th:errorclass="is-invalid">
+                <option value="" th:text="#{product.form.supplier.none}">-- Không có --</option>
+                <option th:each="supplier : ${suppliers}" th:value="${supplier.id}"
+                        th:text="${supplier.name}">Sữa Việt</option>
+            </select>
+            <span th:if="${#fields.hasErrors('supplierId')}" th:errors="*{supplierId}" class="error-text">Lỗi</span>
+        </div>
+
+        <h2 th:text="#{productType.CROCKERY}">Sành sứ</h2>
+        <div th:replace="~{fragments/common :: field('producer', 'text')}"></div>
+        <div th:replace="~{fragments/common :: field('importDate', 'date')}"></div>
+
+        <h2 th:text="#{productType.ELECTRONICS}">Điện máy</h2>
+        <div th:replace="~{fragments/common :: field('warrantyMonths', 'number')}"></div>
+        <div th:replace="~{fragments/common :: field('powerKw', 'number')}"></div>
+
+        <button type="submit" th:text="#{product.form.save}">Lưu</button>
+        <a th:href="@{/admin/products}" th:text="#{product.form.cancel}">Hủy</a>
+    </form>
+</main>
+</body>
+</html>

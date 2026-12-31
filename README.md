@@ -4,20 +4,17 @@ REST API quản lý tồn kho siêu thị mini bằng **Spring Boot** — case s
 
 Tiếp nối repo Java Core [`java-mini-market`](https://github.com/sonlh-0262/java-mini-market).
 
-## Trạng thái
+## Chức năng đã hoàn thành theo milestone
 
-M1 (Bài 1–2): Spring thuần, IoC/DI và AOP.
-M2 (Bài 3): Spring Data JPA trên H2, vẫn Spring thuần.
-M2 (Bài 4): chuyển sang MySQL 8, mapping kế thừa và quan hệ, `@Query`/native/`@Modifying`, projection, xử lý N+1. Vẫn Spring thuần.
-M3 (Bài 5): chuyển sang Spring Boot 4.1.1, REST API `/api/products` và `/api/categories/{id}/products`, phân trang, ETag.
-M3 (Bài 6): thêm Actuator, đối chiếu cấu trúc Boot, starter và auto-configuration.
-M3 (Bài 6 mở rộng): `LowStockAutoConfiguration`, tắt êm, DevTools.
-M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` cho bộ lọc, ràng buộc `page`/`size`.
-M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
-M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
-M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, mã loại lỗi (`type`), câu lỗi thiếu hàng theo ngôn ngữ, `POST /api/stock-movements`.
-M4 (Bài 10): đăng nhập bằng HTTP Basic hoặc JWT, tài khoản trong bảng `app_user`, phân quyền `ADMIN`/`STAFF`.
-M4 (Bài 11): đặt hàng, nhập và xuất kho chạy trọn vẹn hoặc hủy toàn bộ trong một transaction.
+| Milestone | Bài | Chức năng | PR |
+|---|---|---|---|
+| M1 Spring Core | 1–2 | IoC/DI, vòng đời bean; AOP ghi log, đo thời gian, audit nhập và xuất kho | [#1](https://github.com/sonlh-0262/java-mini-market-api/pull/1) |
+| M2 Dữ liệu | 3–4 | Spring Data JPA trên H2 rồi MySQL 8; mapping kế thừa và quan hệ, truy vấn, projection, xử lý N+1 | [#2](https://github.com/sonlh-0262/java-mini-market-api/pull/2) |
+| M3 REST API | 5–8 | Chuyển sang Spring Boot 4.1.1; API sản phẩm và danh mục, phân trang, `ETag`/`If-Match`; Actuator, cảnh báo và quét tồn thấp; cấu hình theo môi trường, Docker Compose | [#3](https://github.com/sonlh-0262/java-mini-market-api/pull/3), [#4](https://github.com/sonlh-0262/java-mini-market-api/pull/4) |
+| M4 Production-ready | 9–11 | Lỗi `ProblemDetail`; HTTP Basic và JWT, phân quyền `ADMIN`/`STAFF`; đặt hàng, nhập và xuất kho trong một transaction, nhật ký đơn thất bại | [#5](https://github.com/sonlh-0262/java-mini-market-api/pull/5), [#6](https://github.com/sonlh-0262/java-mini-market-api/pull/6), [#7](https://github.com/sonlh-0262/java-mini-market-api/pull/7), [#8](https://github.com/sonlh-0262/java-mini-market-api/pull/8) |
+| M5 Bàn giao | 12 | Trang quản trị Thymeleaf: danh sách, form có validation, phân quyền, chống ghi đè, tiếng Việt và tiếng Anh; báo cáo độ phủ test | [#9](https://github.com/sonlh-0262/java-mini-market-api/pull/9) |
+
+M1–M2 dùng Spring thuần, từ M3 dùng Spring Boot. Phần nâng cao (Nhóm B): [Docker Compose](#chạy-cả-mysql-và-api-bằng-docker-compose) và [độ phủ test](#độ-phủ-test).
 
 ## Cách chạy
 
@@ -73,7 +70,7 @@ Lần sau chỉ cần `docker start minimarket-mysql`. Dùng MySQL khác thì đ
 
 | Profile | Cơ sở dữ liệu | Schema | Dữ liệu mẫu |
 |---|---|---|---|
-| `dev` | MySQL trong Docker | `update` | 12 sản phẩm, 2 tài khoản |
+| `dev` | MySQL trong Docker | `update` | 25 sản phẩm, 2 tài khoản |
 | `test` | H2 trong bộ nhớ | `create-drop` | Không |
 | `prod` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (cần thêm `JWT_SECRET`) | `validate`, bảng phải có sẵn | Không |
 
@@ -146,6 +143,13 @@ Chạy câu sau tại dấu nhắc `mysql>`, `<hash>` là phần sau `admin:` c�
 insert into app_user (username, password, role, enabled) values ('admin', '<hash>', 'ADMIN', 1);
 ```
 
+`prod` cũng chưa có danh mục, mà sản phẩm nào cũng phải thuộc một danh mục. Tạo danh mục tại cùng dấu nhắc; thiếu câu `set names` thì tên tiếng Việt bị lưu sai mã:
+
+```sql
+set names utf8mb4;
+insert into categories (name) values ('Thực phẩm'), ('Đồ sứ'), ('Điện máy');
+```
+
 DB `prod` tạo trước Bài 11 thì ứng dụng dừng vì thiếu cột và bảng: chạy câu sau rồi chạy ba câu `create table order_items`, `create table stock_movements`, `create table audit_logs` trong [db/schema.sql](db/schema.sql).
 
 ```sql
@@ -173,11 +177,12 @@ Tồn kho được quét lúc 7h00 mỗi ngày, đổi lịch bằng `minimarket
 | `minimarket.vat.crockery` | 0.10 | `MINIMARKET_VAT_CROCKERY` |
 | `minimarket.vat.electronics` | 0.10 | `MINIMARKET_VAT_ELECTRONICS` |
 | `minimarket.stock.low-threshold` | 5 | `MINIMARKET_STOCK_LOWTHRESHOLD` |
+| `minimarket.stock.highlight-threshold` | 20 | `MINIMARKET_STOCK_HIGHLIGHTTHRESHOLD` |
 | `minimarket.jwt.ttl` | 30m | `MINIMARKET_JWT_TTL` |
 
 VAT phải từ 0 đến 1, ngưỡng phải từ 0, thời hạn token từ 1 giây và phải ghi đơn vị (`1m`, `30m`); giá trị sai làm ứng dụng dừng khi khởi động.
 
-Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 12 sản phẩm mẫu (`TP001`–`TP005`, `SS001`–`SS004`, `DM001`–`DM003`), mã đang có được giữ nguyên. Hai tài khoản `admin`/`Admin@123` (`ADMIN`) và `staff`/`Staff@123` (`STAFF`) cũng được tạo nếu chưa có, chỉ dùng cho `dev`. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 4. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
+Mỗi lần khởi động, profile `dev` nạp các mã còn thiếu của 25 sản phẩm mẫu (`TP001`–`TP009`, `SS001`–`SS008`, `DM001`–`DM008`), mã đang có được giữ nguyên. DB `dev` tạo trước Bài 12 vì vậy vẫn giữ tên và tồn cũ của `TP001`, `DM001`. Hai tài khoản `admin`/`Admin@123` (`ADMIN`) và `staff`/`Staff@123` (`STAFF`) cũng được tạo nếu chưa có, chỉ dùng cho `dev`. Để đưa về đúng dữ liệu ban đầu, dừng ứng dụng, chạy lệnh sau rồi làm lại bước 4. **Lệnh này xóa mọi dữ liệu trong DB `minimarket`.**
 
 ```bash
 docker exec -e MYSQL_PWD=<password> minimarket-mysql mysql -uminimarket_app -e "drop database if exists minimarket; create database minimarket character set utf8mb4 collate utf8mb4_0900_ai_ci"
@@ -225,25 +230,28 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 | `POST /api/orders` | 401 | Có | Có |
 | `GET /api/orders/{id}` | 401 | Chỉ đơn mình tạo | Có |
 | `/api/reports/**`, `/actuator/info` | 401 | 403 | Có |
-| `GET /admin/**` | 302 tới `/login` | Có | Có |
-| `/admin/**` với phương thức khác, kèm CSRF token | 302 tới `/login` | 403 | Có |
+| `GET /admin/products` | 302 tới `/login` | Có | Có |
+| `/admin/**` còn lại; phương thức ghi phải kèm CSRF token, thiếu trả 403 | 302 tới `/login`; phương thức ghi: `/login?expired` | 403 | Có |
+| `GET /css/**`, `/login`, `/access-denied`; `GET /logout` chỉ chuyển về danh sách, đăng xuất bằng nút trên trang | Có | Có | Có |
 | `/actuator/health`, `POST /api/auth/login`, `/.well-known/oauth-protected-resource` (Spring Security tự thêm) | Có | Có | Có |
 | URL không có trong bảng, `/api/categories/**` và `POST /api/auth/login` gọi bằng phương thức khác (kể cả `HEAD /api/categories/**`) | 401 | 403 | 403 |
 
 - Phương thức không có trong bảng ở đường dẫn khác theo luật của đường dẫn: `/api/products/**` cần `ADMIN` (kể cả `HEAD`); `/api/stock-movements`, `/api/orders/**`, `/api/reports/**`, `/api/me` kiểm quyền như đường dẫn đó rồi mới tới Spring MVC (`HEAD` xử lý như `GET`, phương thức lạ trả 405).
 - 401 và 403 của API là `ProblemDetail`, có `instance` và `timestamp` như các lỗi khác.
 - `ADMIN` có mọi quyền của `STAFF` (`RoleHierarchy`), nên quy tắc chung chỉ khai `STAFF`.
-- `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng. Trang quản trị làm ở Bài 12, hiện đăng nhập xong nhận 404.
+- Có ba chuỗi bảo mật, dùng chuỗi đầu tiên khớp đường dẫn: trang quản trị, `/api/**`, rồi phần còn lại (`/actuator/**`, URL lạ). Hai chuỗi sau cùng cách đăng nhập.
+- `/admin/**` đăng nhập bằng form tại `/login`, có session và CSRF; chưa đăng nhập thì chuyển hướng 302, sai quyền hoặc thiếu CSRF token thì hiện trang `access-denied` với status 403. Session này không dùng được cho `/api/**`, và `/api/**` không bao giờ chuyển hướng. Phiên đã hết mà gửi form thì về `/login?expired`, dữ liệu vừa nhập không được lưu.
 - Frontend khác nguồn phải có trong `minimarket.cors.allowed-origins` (`dev`: `http://localhost:5173`; `prod`: mặc định không cho nguồn nào, đặt bằng `MINIMARKET_CORS_ALLOWEDORIGINS`). CORS chỉ chặn JavaScript trong trình duyệt, không thay cho đăng nhập.
 - API không tạo session và tắt CSRF. Trình duyệt vẫn có thể tự gửi lại tài khoản Basic đã nhập, nhưng trang khác nguồn không ghi được dữ liệu: `PUT`, `DELETE` và `POST` với `Content-Type: application/json` phải qua preflight CORS, còn `POST` từ form HTML bị trả 415. Endpoint `POST` mới phải nhận body JSON để giữ được điều này.
 
 - `page` từ 0; `size` mặc định 20, từ 1 đến 100; giá trị sai trả 400; `sort` chỉ nhận `code`, `name`, `price`, `quantity`.
+- `FOOD` bắt buộc có `expDate`; `POST`, `PUT` thiếu trả 400. Thực phẩm lưu từ trước mà chưa có hạn dùng vẫn đọc, nhập, xuất kho được, nhưng phải bổ sung ngày khi sửa. Tìm bằng `select code from products where type = 'FOOD' and exp_date is null`.
 - `PUT` bắt buộc gửi `If-Match` bằng `ETag` đã đọc; `DELETE` không bắt buộc, có gửi thì được kiểm.
 - `ETag` của sản phẩm đổi khi sản phẩm hoặc mức VAT của loại hàng đổi.
 - `/api/reports/low-stock` trả hàng có tồn nhỏ hơn `threshold` (từ 0), không gửi thì dùng `minimarket.stock.low-threshold`; tồn ít nhất xếp trước.
 - Lỗi trả `application/problem+json`; lỗi 400 nêu tên tham số hoặc trường sai trong `detail`, nhiều lỗi nối bằng `; `. Lỗi validation có thêm `errors`: tên trường hoặc tham số → câu lỗi; JSON sai cú pháp hoặc sai kiểu dữ liệu thì không có.
 - Mọi lỗi này có `timestamp`. Ba loại lỗi có `type` riêng để client phân nhánh: `https://api.minimarket.example/problems/` + `product-not-found`, `insufficient-stock` hoặc `validation`.
-- Lỗi thiếu hàng, lỗi không tìm thấy sản phẩm và lỗi 409 do hai request cùng cập nhật theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`). Các lỗi khác luôn là tiếng Việt.
+- Mọi câu lỗi của `/api/**` theo header `Accept-Language`: `en` trả tiếng Anh, còn lại hoặc không gửi trả tiếng Việt (`spring.web.locale`).
 - `POST /api/stock-movements` nhận `{"type":"IN"|"OUT","productId":<id>,"quantity":<số dương>}`. Thiếu tồn trả 409 kèm `productCode`, `requested`, `available`, tồn không đổi. Phiếu được lưu vào bảng `stock_movements` cùng transaction với tồn kho, kèm người gọi và giờ tạo. Mỗi dòng của đơn hàng cũng tạo một phiếu `OUT` trong cùng transaction.
 - Phiếu nhập có thể gửi thêm `supplierInvoiceNo` (tối đa 50 ký tự, không có ký tự xuống dòng). Số để trống hoặc bắt đầu bằng `ERR` trả 400, không lưu phiếu và không đổi tồn. Phiếu xuất bỏ qua trường này.
 - Sản phẩm đã có phiếu nhập, xuất hoặc đơn hàng thì `DELETE` trả 409.
@@ -252,6 +260,103 @@ Token giữ quyền lúc đăng nhập: đổi quyền hoặc khóa tài khoản
 - Đơn bị hủy vì thiếu hàng được ghi vào bảng `audit_logs` (`ORDER_FAILED`) bằng transaction riêng, nên bản ghi vẫn còn khi đơn rollback.
 - Lúc ghi bản đó, một request giữ hai kết nối CSDL. Vì vậy `spring.datasource.hikari.maximum-pool-size` (25) phải lớn hơn `server.tomcat.threads.max` (20); tăng số luồng thì tăng cả pool.
 - Hai người đặt cùng một sản phẩm thì người sau chờ người trước xong rồi mới kiểm tồn. Request thua khi CSDL phát hiện deadlock nhận 409 và có thể gửi lại.
+
+## Trang quản trị
+
+Mở `http://localhost:8080/admin/products`, đăng nhập bằng `admin` hoặc `staff`.
+
+- Danh sách xếp theo mã, 10 dòng mỗi trang, tìm theo tên hoặc mã bằng `keyword`. `page` từ 0, giá trị sai trả 400.
+- `ADMIN` thêm và sửa sản phẩm tại `/admin/products/new`, `/admin/products/{id}/edit`. Dữ liệu sai thì hiện lại form kèm lỗi ở từng ô và giữ nguyên dữ liệu đã nhập; lưu xong thì chuyển về danh sách.
+- Thực phẩm phải có hạn dùng, cùng luật với REST API. Không đổi được mã và loại của sản phẩm đã có.
+- Form sửa mang `version` lúc mở. Sản phẩm đã đổi sau đó (kể cả tồn kho) thì không lưu, form báo lỗi kèm liên kết mở lại với dữ liệu mới nhất.
+- Nhà cung cấp chọn trên form, chỉ áp dụng cho thực phẩm và có thể để trống.
+- `ADMIN` xóa sản phẩm ngay trên danh sách. Sản phẩm đã có phiếu kho hoặc đơn hàng thì được giữ lại kèm câu báo.
+- Ô tồn được tô đỏ khi tồn dưới `minimarket.stock.highlight-threshold` (20). Mốc này báo sớm trên trang; báo cáo và cảnh báo tồn thấp dùng `minimarket.stock.low-threshold` (5). Muốn hai nơi giống nhau thì đặt cùng một số.
+- Trang quản trị dùng tiếng Việt, đổi bằng `?lang=en` hoặc `?lang=vi`; lựa chọn lưu trong cookie `lang` một năm nên còn sau khi đăng xuất. Thêm câu mới thì thêm vào cả `messages.properties` và `messages_en.properties`.
+- Lỗi 400, 404, 405, 500 của trang hiện bằng HTML (`templates/error.html`), lỗi 403 hiện `templates/access-denied.html`, lỗi của `/api/**` vẫn là `ProblemDetail`.
+
+### Ảnh chụp
+
+Chụp ngày 31/12/2026 trên ứng dụng chạy thật: profile `dev`, MySQL 8.4, dữ liệu mẫu.
+
+**Danh sách, đăng nhập bằng `admin`**
+
+![Danh sách sản phẩm của ADMIN](docs/m5-evidence/images/02-list-admin.png)
+
+**Danh sách, đăng nhập bằng `staff`: không có nút Thêm, Sửa, Xóa**
+
+![Danh sách sản phẩm của STAFF](docs/m5-evidence/images/04-list-staff.png)
+
+**Form thiếu dữ liệu: lỗi ở từng ô, giữ nguyên giá trị đã nhập**
+
+![Form thêm sản phẩm có lỗi](docs/m5-evidence/images/03-form-errors.png)
+
+**Lưu form cũ sau khi người khác đã sửa cùng sản phẩm**
+
+![Form báo sản phẩm vừa được người khác cập nhật](docs/m5-evidence/images/06-stale-form.png)
+
+Ảnh khác: [trang đăng nhập](docs/m5-evidence/images/01-login.png), [từ chối truy cập](docs/m5-evidence/images/05-access-denied.png), [danh sách tiếng Anh](docs/m5-evidence/images/07-list-english.png).
+
+## Kết quả test
+
+`./mvnw clean verify` ngày 31/12/2026, JDK 21, H2: **551 test, 0 lỗi, BUILD SUCCESS**. Cùng bộ test trên MySQL 8.4: 551 test, 0 lỗi.
+
+| Loại test | Số lớp | Số test | Kiểm tra |
+|---|---|---|---|
+| MockMvc trên toàn ứng dụng (`@SpringBootTest`) | 19 | 355 | HTTP, phân quyền, CSRF, trang quản trị, dữ liệu sau request |
+| Service và cấu hình (`@SpringBootTest`) | 20 | 89 | Transaction, rollback, truy cập đồng thời, cảnh báo, profile |
+| Slice controller (`@WebMvcTest`) | 4 | 32 | Validation và lỗi `ProblemDetail`, không cần CSDL |
+| Slice repository (`@DataJpaTest`) | 1 | 10 | Truy vấn và phân trang |
+| JUnit không khởi động cả ứng dụng | 13 | 65 | Entity, aspect, cấu hình, câu thông báo |
+| **Tổng** | **57** | **551** | |
+
+Bộ Postman trong [docs/postman/](docs/postman/) chạy trên ứng dụng thật: 52 request, 86 kiểm tra, 0 lỗi.
+
+### Độ phủ test
+
+`./mvnw clean verify` tạo báo cáo JaCoCo tại `target/site/jacoco/index.html`. Số liệu đo cùng lần chạy H2 ở trên:
+
+| Phần | Dòng | Nhánh |
+|---|---|---|
+| `service` | 96,5% (327/339) | 93,8% (60/64) |
+| `web` (REST API) | 100% (52/52) | 100% (6/6) |
+| `web.admin` (trang quản trị) | 97,1% (133/137) | 66,7% (8/12) |
+| `entity` | 97,1% (233/240) | 92,0% (46/50) |
+| `config` | 97,9% (139/142) | 93,3% (14/15) |
+| `exception` | 96,7% (146/151) | 91,3% (21/23) |
+| `aspect` | 95,2% (59/62) | 100% (6/6) |
+| **Toàn dự án** | **96,9% (1199/1237)** | **92,2% (190/206)** |
+
+Độ phủ chỉ cho biết dòng nào đã chạy qua, không chứng minh kết quả đúng, nên build không đặt ngưỡng tối thiểu. Báo cáo cũng không tính template Thymeleaf.
+
+## Điểm còn tồn đọng
+
+**Chức năng**
+
+- Chưa có API hay trang để quản lý danh mục, nhà cung cấp và tài khoản. Ở `prod` phải thêm bằng SQL.
+- Kênh cảnh báo email mới chỉ ghi log, chưa gửi thật.
+- `stockOutBatch` (xuất kho theo lô) chưa mở endpoint: có thể deadlock với đơn hàng và chưa gộp các dòng cùng sản phẩm.
+
+**Bảo mật**
+
+- Chưa giới hạn số lần đăng nhập sai.
+- Token JWT giữ quyền cũ tới khi hết hạn (30 phút), kể cả khi tài khoản đã bị khóa.
+
+**Vận hành và test**
+
+- Đổi bảng ở `prod` phải tự chạy SQL, chưa dùng công cụ migration.
+- Chưa có CI. Test trên MySQL phải chạy tay.
+- Giao diện mới được test qua HTML trả về, chưa có test tự động trên trình duyệt.
+
+## Bài học rút ra
+
+- **Code mẫu chỉ là điểm bắt đầu.** Nhiều lỗi ở PR đầu do chép nguyên mẫu của slide. Ở Bài 12, mẫu có hai chuỗi bảo mật để `/actuator/info` nằm ngoài mọi bộ lọc.
+- **Dữ liệu nằm ở CSDL thì phải bảo vệ ở CSDL.** `synchronized` chỉ đúng trong một tiến trình. Dự án đổi sang `UPDATE` có điều kiện, khóa dòng và `@Version`.
+- **Gửi thông báo sau khi commit.** Gửi trong transaction thì đơn bị hủy vẫn phát cảnh báo.
+- **Test phải đỏ trên code cũ.** Một test luôn xanh không chứng minh được bản sửa. Với lỗi đồng thời, test cần đi qua proxy của Spring như khi chạy thật.
+- **Ẩn nút không phải là phân quyền.** Quyền phải kiểm ở server, vì request có thể gửi bằng công cụ khác.
+- **Thiếu cấu hình thì dừng ngay.** Mặc định rơi về `dev` từng có thể làm server chạy dữ liệu mẫu trên CSDL thật.
+- **Chạy thử từ môi trường trống.** Dựng Docker Compose với volume mới mới lộ ra `prod` thiếu danh mục và tên tiếng Việt bị lưu sai mã, dù toàn bộ test đều đạt.
 
 ## Hợp tác với AI
 
@@ -404,3 +509,28 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 5: `title` của lỗi 409 | `Concurrent update` khi client gửi `Accept-Language: en`, mặc định là tiếng Việt | Chấp nhận có chỉnh | Slide viết cứng tiếng Anh; review PR #5 yêu cầu `title` và `detail` cùng ngôn ngữ | `ConcurrentUpdateApiTest` |
 | Bài 5: `version` | Giữ `long` thay vì `Long` như đề | Chấp nhận có chỉnh | Cột `version` là `not null`, dòng mới bắt đầu từ 0 | `OptimisticLockingTest.savingStaleProductIsRejected` |
 | Review PR #7: đơn có nhiều dòng cùng mã | Gộp số lượng theo mã trước khi khóa | Chấp nhận có chỉnh | Kiểm từng dòng thì lỗi 409 và `audit_logs` ghi sai tồn. Reviewer đề xuất `Integer::sum`; đổi sang `long` vì tổng nhiều dòng có thể tràn `int` thành số dương nhỏ | `OrderApiTest.repeatedProductIsMergedIntoOneItem`, `repeatedProductIsCheckedByTotalQuantity`, đỏ trên code cũ |
+
+### Milestone M5 — Bài 12 (Thymeleaf)
+
+| Mục tiêu nhờ AI | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Bài 1: dữ liệu mẫu | Mở rộng `DevDataSeeder` thành 25 sản phẩm, TP001 tồn 50, DM001 tồn 10 | Chấp nhận | Đề cần ít nhất 25 sản phẩm; vẫn một cơ chế seed | `DevDataSeederTest` |
+| Bài 1: phân trang | Nhận `keyword`, `page`; cố định 10 dòng và xếp theo mã thay cho `Pageable` | Chấp nhận có chỉnh | `Pageable` cho client chọn `size`, `sort` tùy ý và đổi `page=-1` thành trang 0 | `AdminProductListTest.invalidPageReturns400` |
+| Bài 1: quyền xem | Chỉ mở `GET /admin/products` cho STAFF, phần còn lại của `/admin/**` cần ADMIN | Chấp nhận có chỉnh | Mẫu của slide mở `/admin/products/{id}`, khớp cả `/admin/products/new` | `AdminFormLoginTest` |
+| Bài 2: `ProductForm` | Có đủ các trường riêng của từng loại hàng, chuẩn hóa mã trước khi validate | Chấp nhận có chỉnh | Mẫu của slide chỉ có hạn dùng, nên sửa sản phẩm sẽ xóa mất ngày sản xuất, nhà sản xuất, bảo hành | `AdminProductFormTest.editFormSubmittedUnchangedKeepsEveryField` |
+| Bài 2: trùng mã | Dùng lỗi của `ProductService.create` và UNIQUE constraint thay cho gọi riêng `existsByCode` ở controller | Chấp nhận có chỉnh | Hai người thêm cùng mã cùng lúc vẫn thấy lỗi ở ô mã, không phải trang 500 | `codeTakenBetweenCheckAndInsertIsReportedOnField` |
+| Bài 2: sửa đồng thời | Form mang `version`, dùng lại kiểm tra của `ProductService.update` | Chấp nhận | Form mở từ trước không ghi đè tồn kho vừa thay đổi | `staleFormDoesNotOverwriteNewerStock` |
+| Bài 2: dữ liệu vào form | Không nhận dữ liệu từ header và tham số `id` | Chấp nhận | `@ModelAttribute` đọc cả header; `id` chỉ lấy từ đường dẫn | `requestHeaderAndIdParameterAreNotBound` |
+| Bài 3: nút Xóa | Gọi `ProductService.delete`, sản phẩm đã có phiếu hoặc đơn thì về danh sách kèm câu báo | Chấp nhận có chỉnh | Không xử lý khóa ngoại thì người dùng nhận trang 500 | `AdminProductRoleTest.productWithMovementIsKeptAndReported` |
+| Bài 3: phân quyền | Ẩn nút bằng `sec:authorize`, quyền thật vẫn ở `SecurityConfig` | Chấp nhận | Ẩn nút không chặn được request gửi bằng công cụ khác | `staffSeesNameButNoWriteControlsAndCannotDelete`, `adminDeletesOnlyWithCsrfToken` |
+| Bài 4: chuỗi cho API | `securityMatcher("/api/**")` và thêm chuỗi thứ ba cho phần còn lại | Chấp nhận có chỉnh | Chỉ có hai chuỗi như slide thì `/actuator/info` và URL lạ không qua bộ lọc nào | `SecurityApiTest`, `ActuatorDefaultTest` |
+| Bài 4: trang từ chối truy cập | `@RequestMapping` thay cho `@GetMapping` | Chấp nhận có chỉnh | Spring Security forward giữ nguyên method, `POST` bị từ chối sẽ ra 405 thay vì 403 | `AdminFormLoginTest.accessDeniedPageAnswersForwardedPost` |
+| Bài 5: `LocaleResolver` | Cookie `lang` cho trang quản trị, `Accept-Language` cho `/api/**` | Chấp nhận có chỉnh | `SessionLocaleResolver` như slide làm API bỏ qua `Accept-Language` và mất lựa chọn khi hết phiên (review PR #9); interceptor cho mọi URL thì `/api/**?lang=en` tạo session | `AdminLanguageTest` |
+| Bài 5: bản tiếng Anh | Dịch toàn bộ `messages.properties` | Chấp nhận có chỉnh | Dịch một phần thì một trang hoặc một lỗi trộn hai ngôn ngữ | `MessageBundleTest` |
+| Bàn giao: độ phủ test | Thêm `jacoco-maven-plugin`, chỉ xuất báo cáo, không đặt ngưỡng | Chấp nhận | Cần số liệu để báo cáo; plugin chỉ chạy lúc build, không vào file jar | `mvnw clean verify`: 551 test, 96,9% dòng, 92,2% nhánh |
+| Bàn giao: Docker Compose | Giữ `compose.yml`, bổ sung bước tạo danh mục kèm `set names utf8mb4` | Chấp nhận | Volume mới không có danh mục nên không thêm được sản phẩm; client `mysql` trong container không mặc định dùng UTF-8 | Chạy từ volume trống: health `UP`, tạo sản phẩm và đặt hàng trả 201, tồn 10 còn 7 sau khi khởi động lại API |
+| Review PR #9: hạn dùng chỉ bắt buộc ở form | Chuyển luật vào `Food.updateFood`, bỏ `requireFoodExpiry` | Chấp nhận | Form và REST cho cùng kết quả mà Bài 2 vẫn đạt. Không bỏ hẳn luật vì đề yêu cầu báo "Thực phẩm phải có hạn dùng" | `ProductApiTest.updateCannotRemoveExpiryDate`, `ProductValidationTest.foodWithoutExpiryIsRejected`, đỏ trên code cũ |
+| Review PR #9: mốc 20 viết cứng trong template | Thêm `StockProperties.highlightThreshold` | Chấp nhận có chỉnh | Không dùng chung ngưỡng 5: Bài 1 yêu cầu DM001 tồn 10 được tô đỏ | `StockHighlightTest`, đỏ trên code cũ |
+| Review PR #9: form không có nhà cung cấp | Ô chọn lấy danh sách từ `SupplierService` | Chấp nhận | Nhập đủ thông tin thực phẩm trên form, lỗi hiện cạnh ô | `AdminProductFormTest.supplierIsChosenAndRemovedOnForm` |
+| Review PR #9: hết phiên báo sai quyền | Chưa đăng nhập mà thiếu CSRF token thì về `/login?expired`, thay cho `invalidSessionUrl` | Chấp nhận có chỉnh | `invalidSessionUrl` làm `ADMIN` thiếu token nhận 302, trong khi Bài 3 yêu cầu 403 | `AdminFormLoginTest`: `formSentAfterSessionExpiredReturnsToLogin`, `adminWriteNeedsCsrfToken` |
+| Review PR #9: ngôn ngữ mất theo phiên | `CookieLocaleResolver` kèm `setRejectInvalidCookies(false)` | Chấp nhận có chỉnh | Mặc định, cookie hỏng làm trang trả 500 tới khi cookie bị xóa | `AdminLanguageTest`: `languageOutlivesSession`, `damagedLanguageCookieIsIgnored` |

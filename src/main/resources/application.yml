@@ -45,6 +45,7 @@ minimarket:
     electronics: 0.10
   stock:
     low-threshold: 5
+    highlight-threshold: 20
   low-stock:
     threshold: ${minimarket.stock.low-threshold}
   jwt:

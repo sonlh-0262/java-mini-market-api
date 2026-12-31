@@ -110,7 +110,7 @@ class InventoryServiceConcurrencyTest {
         InventoryService secondNode(ProductRepository repo, ProductService productService,
                                     StockMovementRepository movements) {
             return new InventoryService(repo, productService, event -> { },
-                    new StockProperties(5), product -> { }, movements, new InvoiceVerifier(), Clock.systemUTC());
+                    new StockProperties(5, 20), product -> { }, movements, new InvoiceVerifier(), Clock.systemUTC());
         }
     }
 }

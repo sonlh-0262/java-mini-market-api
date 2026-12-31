@@ -40,7 +40,7 @@ class VatPropertiesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"minimarket.vat.food=1.5", "minimarket.vat.food=-0.01", "minimarket.vat.food=",
-            "minimarket.stock.low-threshold=-1"})
+            "minimarket.stock.low-threshold=-1", "minimarket.stock.highlight-threshold=-1"})
     void invalidValueStopsStartup(String property) {
         runner.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
     }

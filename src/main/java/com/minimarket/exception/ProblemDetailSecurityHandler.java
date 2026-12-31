@@ -7,7 +7,6 @@ import java.net.URI;
 import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -20,6 +19,7 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthen
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.LocaleResolver;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
@@ -31,10 +31,13 @@ public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, A
     private final BearerTokenAuthenticationEntryPoint bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
     private final JsonMapper jsonMapper;
     private final ErrorMessageResolver messageResolver;
+    private final LocaleResolver localeResolver;
 
-    public ProblemDetailSecurityHandler(JsonMapper jsonMapper, ErrorMessageResolver messageResolver) {
+    public ProblemDetailSecurityHandler(JsonMapper jsonMapper, ErrorMessageResolver messageResolver,
+                                        LocaleResolver localeResolver) {
         this.jsonMapper = jsonMapper;
         this.messageResolver = messageResolver;
+        this.localeResolver = localeResolver;
     }
 
     @Override
@@ -60,7 +63,8 @@ public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, A
 
     private void write(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String messageKey)
             throws IOException {
-        String detail = messageResolver.resolve(new BusinessException(messageKey), LocaleContextHolder.getLocale());
+        String detail = messageResolver.resolve(new BusinessException(messageKey),
+                localeResolver.resolveLocale(request));
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setInstance(URI.create(request.getRequestURI()));
         problem.setProperty("timestamp", Instant.now());
