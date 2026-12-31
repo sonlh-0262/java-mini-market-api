@@ -4,21 +4,17 @@ REST API quản lý tồn kho siêu thị mini bằng **Spring Boot** — case s
 
 Tiếp nối repo Java Core [`java-mini-market`](https://github.com/sonlh-0262/java-mini-market).
 
-## Trạng thái
+## Chức năng đã hoàn thành theo milestone
 
-M1 (Bài 1–2): Spring thuần, IoC/DI và AOP.
-M2 (Bài 3): Spring Data JPA trên H2, vẫn Spring thuần.
-M2 (Bài 4): chuyển sang MySQL 8, mapping kế thừa và quan hệ, `@Query`/native/`@Modifying`, projection, xử lý N+1. Vẫn Spring thuần.
-M3 (Bài 5): chuyển sang Spring Boot 4.1.1, REST API `/api/products` và `/api/categories/{id}/products`, phân trang, ETag.
-M3 (Bài 6): thêm Actuator, đối chiếu cấu trúc Boot, starter và auto-configuration.
-M3 (Bài 6 mở rộng): `LowStockAutoConfiguration`, tắt êm, DevTools.
-M3 (Bài 7): rà soát annotation, `@Primary`/`@Qualifier`, `@ModelAttribute` cho bộ lọc, ràng buộc `page`/`size`.
-M3 (Bài 7 mở rộng): slice test, chọn kênh cảnh báo theo cấu hình, quét tồn kho định kỳ.
-M3 (Bài 8): cấu hình theo môi trường, VAT và ngưỡng tồn kho đọc từ `application.yml`.
-M4 (Bài 9): lỗi trả `ProblemDetail` thống nhất, lỗi validation theo từng trường, mã loại lỗi (`type`), câu lỗi thiếu hàng theo ngôn ngữ, `POST /api/stock-movements`.
-M4 (Bài 10): đăng nhập bằng HTTP Basic hoặc JWT, tài khoản trong bảng `app_user`, phân quyền `ADMIN`/`STAFF`.
-M4 (Bài 11): đặt hàng, nhập và xuất kho chạy trọn vẹn hoặc hủy toàn bộ trong một transaction.
-M5 (Bài 12): trang quản trị `/admin/products` bằng Thymeleaf, dùng chung service với REST API.
+| Milestone | Bài | Chức năng | PR |
+|---|---|---|---|
+| M1 Spring Core | 1–2 | IoC/DI, vòng đời bean; AOP ghi log, đo thời gian, audit nhập và xuất kho | [#1](https://github.com/sonlh-0262/java-mini-market-api/pull/1) |
+| M2 Dữ liệu | 3–4 | Spring Data JPA trên H2 rồi MySQL 8; mapping kế thừa và quan hệ, truy vấn, projection, xử lý N+1 | [#2](https://github.com/sonlh-0262/java-mini-market-api/pull/2) |
+| M3 REST API | 5–8 | Chuyển sang Spring Boot 4.1.1; API sản phẩm và danh mục, phân trang, `ETag`/`If-Match`; Actuator, cảnh báo và quét tồn thấp; cấu hình theo môi trường, Docker Compose | [#3](https://github.com/sonlh-0262/java-mini-market-api/pull/3), [#4](https://github.com/sonlh-0262/java-mini-market-api/pull/4) |
+| M4 Production-ready | 9–11 | Lỗi `ProblemDetail`; HTTP Basic và JWT, phân quyền `ADMIN`/`STAFF`; đặt hàng, nhập và xuất kho trong một transaction, nhật ký đơn thất bại | [#5](https://github.com/sonlh-0262/java-mini-market-api/pull/5), [#6](https://github.com/sonlh-0262/java-mini-market-api/pull/6), [#7](https://github.com/sonlh-0262/java-mini-market-api/pull/7), [#8](https://github.com/sonlh-0262/java-mini-market-api/pull/8) |
+| M5 Bàn giao | 12 | Trang quản trị Thymeleaf: danh sách, form có validation, phân quyền, chống ghi đè, tiếng Việt và tiếng Anh; báo cáo độ phủ test | [#9](https://github.com/sonlh-0262/java-mini-market-api/pull/9) |
+
+M1–M2 dùng Spring thuần, từ M3 dùng Spring Boot. Phần nâng cao (Nhóm B): [Docker Compose](#chạy-cả-mysql-và-api-bằng-docker-compose) và [độ phủ test](#độ-phủ-test).
 
 ## Cách chạy
 
@@ -147,6 +143,13 @@ Chạy câu sau tại dấu nhắc `mysql>`, `<hash>` là phần sau `admin:` c�
 insert into app_user (username, password, role, enabled) values ('admin', '<hash>', 'ADMIN', 1);
 ```
 
+`prod` cũng chưa có danh mục, mà sản phẩm nào cũng phải thuộc một danh mục. Tạo danh mục tại cùng dấu nhắc; thiếu câu `set names` thì tên tiếng Việt bị lưu sai mã:
+
+```sql
+set names utf8mb4;
+insert into categories (name) values ('Thực phẩm'), ('Đồ sứ'), ('Điện máy');
+```
+
 DB `prod` tạo trước Bài 11 thì ứng dụng dừng vì thiếu cột và bảng: chạy câu sau rồi chạy ba câu `create table order_items`, `create table stock_movements`, `create table audit_logs` trong [db/schema.sql](db/schema.sql).
 
 ```sql
@@ -269,6 +272,91 @@ Mở `http://localhost:8080/admin/products`, đăng nhập bằng `admin` hoặc
 - Ô tồn được tô đỏ khi tồn dưới 20. Đây là mốc hiển thị của trang, không liên quan tới ngưỡng cảnh báo `minimarket.stock.low-threshold`.
 - Trang quản trị dùng tiếng Việt, đổi bằng `?lang=en` hoặc `?lang=vi`; lựa chọn lưu trong session nên mất khi đăng xuất. Thêm câu mới thì thêm vào cả `messages.properties` và `messages_en.properties`.
 - Lỗi 400, 404, 405, 500 của trang hiện bằng HTML (`templates/error.html`), lỗi 403 hiện `templates/access-denied.html`, lỗi của `/api/**` vẫn là `ProblemDetail`.
+
+### Ảnh chụp
+
+Chụp ngày 31/12/2026 trên ứng dụng chạy thật: profile `dev`, MySQL 8.4, dữ liệu mẫu.
+
+**Danh sách, đăng nhập bằng `admin`**
+
+![Danh sách sản phẩm của ADMIN](docs/m5-evidence/images/02-list-admin.png)
+
+**Danh sách, đăng nhập bằng `staff`: không có nút Thêm, Sửa, Xóa**
+
+![Danh sách sản phẩm của STAFF](docs/m5-evidence/images/04-list-staff.png)
+
+**Form thiếu dữ liệu: lỗi ở từng ô, giữ nguyên giá trị đã nhập**
+
+![Form thêm sản phẩm có lỗi](docs/m5-evidence/images/03-form-errors.png)
+
+**Lưu form cũ sau khi người khác đã sửa cùng sản phẩm**
+
+![Form báo sản phẩm vừa được người khác cập nhật](docs/m5-evidence/images/06-stale-form.png)
+
+Ảnh khác: [trang đăng nhập](docs/m5-evidence/images/01-login.png), [từ chối truy cập](docs/m5-evidence/images/05-access-denied.png), [danh sách tiếng Anh](docs/m5-evidence/images/07-list-english.png).
+
+## Kết quả test
+
+`./mvnw clean verify` ngày 31/12/2026, JDK 21, H2: **535 test, 0 lỗi, BUILD SUCCESS**. Cùng bộ test trên MySQL 8.4: 535 test, 0 lỗi.
+
+| Loại test | Số lớp | Số test | Kiểm tra |
+|---|---|---|---|
+| MockMvc trên toàn ứng dụng (`@SpringBootTest`) | 18 | 341 | HTTP, phân quyền, CSRF, trang quản trị, dữ liệu sau request |
+| Service và cấu hình (`@SpringBootTest`) | 20 | 89 | Transaction, rollback, truy cập đồng thời, cảnh báo, profile |
+| Slice controller (`@WebMvcTest`) | 4 | 32 | Validation và lỗi `ProblemDetail`, không cần CSDL |
+| Slice repository (`@DataJpaTest`) | 1 | 10 | Truy vấn và phân trang |
+| JUnit không khởi động cả ứng dụng | 13 | 63 | Entity, aspect, cấu hình, câu thông báo |
+| **Tổng** | **56** | **535** | |
+
+Bộ Postman trong [docs/postman/](docs/postman/) chạy trên ứng dụng thật: 52 request, 86 kiểm tra, 0 lỗi.
+
+### Độ phủ test
+
+`./mvnw clean verify` tạo báo cáo JaCoCo tại `target/site/jacoco/index.html`. Số liệu đo cùng lần chạy H2 ở trên:
+
+| Phần | Dòng | Nhánh |
+|---|---|---|
+| `service` | 96,4% (321/333) | 93,8% (60/64) |
+| `web` (REST API) | 100% (52/52) | 100% (6/6) |
+| `web.admin` (trang quản trị) | 97,1% (134/138) | 77,8% (14/18) |
+| `entity` | 97,1% (231/238) | 90,0% (45/50) |
+| `config` | 97,7% (129/132) | 92,3% (12/13) |
+| `exception` | 96,7% (146/151) | 91,3% (21/23) |
+| `aspect` | 95,2% (59/62) | 100% (6/6) |
+| **Toàn dự án** | **96,9% (1181/1219)** | **91,9% (193/210)** |
+
+Độ phủ chỉ cho biết dòng nào đã chạy qua, không chứng minh kết quả đúng, nên build không đặt ngưỡng tối thiểu. Báo cáo cũng không tính template Thymeleaf.
+
+## Điểm còn tồn đọng
+
+**Chức năng**
+
+- Chưa có API hay trang để quản lý danh mục, nhà cung cấp và tài khoản. Ở `prod` phải thêm bằng SQL.
+- Form quản trị chưa chọn được nhà cung cấp.
+- Form bắt buộc hạn dùng cho thực phẩm, REST API thì không.
+- Kênh cảnh báo email mới chỉ ghi log, chưa gửi thật.
+- `stockOutBatch` (xuất kho theo lô) chưa mở endpoint: có thể deadlock với đơn hàng và chưa gộp các dòng cùng sản phẩm.
+
+**Bảo mật**
+
+- Chưa giới hạn số lần đăng nhập sai.
+- Token JWT giữ quyền cũ tới khi hết hạn (30 phút), kể cả khi tài khoản đã bị khóa.
+
+**Vận hành và test**
+
+- Đổi bảng ở `prod` phải tự chạy SQL, chưa dùng công cụ migration.
+- Chưa có CI. Test trên MySQL phải chạy tay.
+- Giao diện mới được test qua HTML trả về, chưa có test tự động trên trình duyệt.
+
+## Bài học rút ra
+
+- **Code mẫu chỉ là điểm bắt đầu.** Nhiều lỗi ở PR đầu do chép nguyên mẫu của slide. Ở Bài 12, mẫu có hai chuỗi bảo mật để `/actuator/info` nằm ngoài mọi bộ lọc.
+- **Dữ liệu nằm ở CSDL thì phải bảo vệ ở CSDL.** `synchronized` chỉ đúng trong một tiến trình. Dự án đổi sang `UPDATE` có điều kiện, khóa dòng và `@Version`.
+- **Gửi thông báo sau khi commit.** Gửi trong transaction thì đơn bị hủy vẫn phát cảnh báo.
+- **Test phải đỏ trên code cũ.** Một test luôn xanh không chứng minh được bản sửa. Với lỗi đồng thời, test cần đi qua proxy của Spring như khi chạy thật.
+- **Ẩn nút không phải là phân quyền.** Quyền phải kiểm ở server, vì request có thể gửi bằng công cụ khác.
+- **Thiếu cấu hình thì dừng ngay.** Mặc định rơi về `dev` từng có thể làm server chạy dữ liệu mẫu trên CSDL thật.
+- **Chạy thử từ môi trường trống.** Dựng Docker Compose với volume mới mới lộ ra `prod` thiếu danh mục và tên tiếng Việt bị lưu sai mã, dù toàn bộ test đều đạt.
 
 ## Hợp tác với AI
 
@@ -439,3 +527,5 @@ Ghi lại các gợi ý AI đã chấp nhận/từ chối (kèm lý do và cách
 | Bài 4: trang từ chối truy cập | `@RequestMapping` thay cho `@GetMapping` | Chấp nhận có chỉnh | Spring Security forward giữ nguyên method, `POST` bị từ chối sẽ ra 405 thay vì 403 | `AdminFormLoginTest.accessDeniedPageAnswersForwardedPost` |
 | Bài 5: `LocaleResolver` | Session cho trang quản trị, `Accept-Language` cho `/api/**` | Chấp nhận có chỉnh | `SessionLocaleResolver` như slide làm API bỏ qua `Accept-Language`; interceptor cho mọi URL thì `/api/**?lang=en` tạo session | `AdminLanguageTest` |
 | Bài 5: bản tiếng Anh | Dịch toàn bộ `messages.properties` | Chấp nhận có chỉnh | Dịch một phần thì một trang hoặc một lỗi trộn hai ngôn ngữ | `MessageBundleTest` |
+| Bàn giao: độ phủ test | Thêm `jacoco-maven-plugin`, chỉ xuất báo cáo, không đặt ngưỡng | Chấp nhận | Cần số liệu để báo cáo; plugin chỉ chạy lúc build, không vào file jar | `mvnw clean verify`: 535 test, 96,9% dòng, 91,9% nhánh |
+| Bàn giao: Docker Compose | Giữ `compose.yml`, bổ sung bước tạo danh mục kèm `set names utf8mb4` | Chấp nhận | Volume mới không có danh mục nên không thêm được sản phẩm; client `mysql` trong container không mặc định dùng UTF-8 | Chạy từ volume trống: health `UP`, tạo sản phẩm và đặt hàng trả 201, tồn 10 còn 7 sau khi khởi động lại API |
