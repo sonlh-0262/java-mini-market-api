@@ -15,6 +15,7 @@ import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.StockMovementRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,9 +48,10 @@ class InventoryServiceTest {
     @BeforeEach
     void setUp() {
         service = new InventoryService(repo, productService, events::add,
-                new StockProperties(5), product -> { }, movements, new InvoiceVerifier(), Clock.systemUTC());
+                new StockProperties(5, 20), product -> { }, movements, new InvoiceVerifier(), Clock.systemUTC());
         Category food = categoryRepository.save(new Category("Thực phẩm"));
-        repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food, null, null, null));
+        repo.save(new Food("TP001", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), food,
+                null, LocalDate.parse("2027-12-01"), null));
     }
 
     @Test

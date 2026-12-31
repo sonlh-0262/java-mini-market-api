@@ -17,7 +17,6 @@
                th:text="#{product.form.reload}">Mở lại với dữ liệu mới nhất</a>
         </div>
         <input type="hidden" th:field="*{version}"/>
-        <input type="hidden" th:field="*{supplierId}"/>
 
         <div th:replace="~{fragments/common :: field('code', 'text')}"></div>
         <div th:replace="~{fragments/common :: field('name', 'text')}"></div>
@@ -47,6 +46,15 @@
         <h2 th:text="#{productType.FOOD}">Thực phẩm</h2>
         <div th:replace="~{fragments/common :: field('mfgDate', 'date')}"></div>
         <div th:replace="~{fragments/common :: field('expDate', 'date')}"></div>
+        <div class="form-group">
+            <label for="supplierId" th:text="#{productForm.supplierId}">Nhà cung cấp</label>
+            <select th:field="*{supplierId}" th:errorclass="is-invalid">
+                <option value="" th:text="#{product.form.supplier.none}">-- Không có --</option>
+                <option th:each="supplier : ${suppliers}" th:value="${supplier.id}"
+                        th:text="${supplier.name}">Sữa Việt</option>
+            </select>
+            <span th:if="${#fields.hasErrors('supplierId')}" th:errors="*{supplierId}" class="error-text">Lỗi</span>
+        </div>
 
         <h2 th:text="#{productType.CROCKERY}">Sành sứ</h2>
         <div th:replace="~{fragments/common :: field('producer', 'text')}"></div>

@@ -8,6 +8,7 @@
 <main>
     <h1 th:text="#{login.title}">Đăng nhập</h1>
     <p th:if="${param.error}" th:text="#{login.error}" class="error-text">Sai tên đăng nhập hoặc mật khẩu.</p>
+    <p th:if="${param.expired}" th:text="#{login.expired}" class="error-text">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p>
     <p th:if="${param.logout}" th:text="#{login.logged-out}">Bạn đã đăng xuất.</p>
     <form th:action="@{/login}" method="post">
         <div class="form-group">

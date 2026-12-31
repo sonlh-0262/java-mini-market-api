@@ -18,8 +18,8 @@ import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
+import org.springframework.web.servlet.i18n.CookieLocaleResolver;
 import org.springframework.web.servlet.i18n.LocaleChangeInterceptor;
-import org.springframework.web.servlet.i18n.SessionLocaleResolver;
 
 @Configuration
 @EnableConfigurationProperties({CorsProperties.class, WebProperties.class})
@@ -29,8 +29,10 @@ public class WebConfig implements WebMvcConfigurer {
     public LocaleResolver localeResolver(WebProperties web) {
         AcceptHeaderLocaleResolver api = new AcceptHeaderLocaleResolver();
         api.setDefaultLocale(web.getLocale());
-        SessionLocaleResolver admin = new SessionLocaleResolver();
+        CookieLocaleResolver admin = new CookieLocaleResolver("lang");
         admin.setDefaultLocale(web.getLocale());
+        admin.setCookieMaxAge(Duration.ofDays(365));
+        admin.setRejectInvalidCookies(false);
         return new LocaleResolver() {
             @Override
             public Locale resolveLocale(HttpServletRequest request) {

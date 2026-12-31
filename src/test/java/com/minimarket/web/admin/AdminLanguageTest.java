@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.minimarket.fixtures.M4UserFixture;
 import com.minimarket.fixtures.M5UiFixture;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
@@ -32,7 +34,8 @@ class AdminLanguageTest {
 
     private static final String LIST = "/admin/products";
 
-    private final MockHttpSession session = new MockHttpSession();
+    private MockHttpSession session = new MockHttpSession();
+    private Cookie language = new Cookie("other", "1");
 
     @Autowired
     private MockMvc mvc;
@@ -72,6 +75,24 @@ class AdminLanguageTest {
         assertThat(open(get(LIST)).text("//h1")).isEqualTo("Danh sách sản phẩm");
     }
 
+    @Test
+    void languageOutlivesSession() throws Exception {
+        open(get(LIST).param("lang", "en"));
+        session = new MockHttpSession();
+
+        assertThat(language.getMaxAge()).isEqualTo(365 * 24 * 60 * 60);
+        assertThat(open(get("/login")).text("//h1")).isEqualTo("Log in");
+        assertThat(open(get(LIST)).text("//h1")).isEqualTo("Product list");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "@@", "vi_!!"})
+    void damagedLanguageCookieIsIgnored(String value) throws Exception {
+        language = new Cookie("lang", value);
+
+        assertThat(open(get(LIST)).text("//h1")).isEqualTo("Danh sách sản phẩm");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "fr", "@@"})
     void unsupportedLanguageShowsVietnamese(String lang) throws Exception {
@@ -92,10 +113,10 @@ class AdminLanguageTest {
     }
 
     @Test
-    void apiIgnoresLanguageOfAdminSession() throws Exception {
+    void apiIgnoresLanguageOfAdminPages() throws Exception {
         open(get(LIST).param("lang", "en"));
 
-        mvc.perform(get("/api/products").param("page", "-1").session(session).header("Accept-Language", "vi")
+        mvc.perform(get("/api/products").param("page", "-1").cookie(language).header("Accept-Language", "vi")
                         .with(httpBasic("staff", "Staff@123")))
                 .andExpect(jsonPath("$.detail").value("page phải >= 0"));
     }
@@ -125,6 +146,11 @@ class AdminLanguageTest {
     }
 
     private HtmlPage open(MockHttpServletRequestBuilder request) throws Exception {
-        return HtmlPage.of(mvc.perform(request.session(session)).andExpect(status().isOk()));
+        ResultActions result = mvc.perform(request.session(session).cookie(language)).andExpect(status().isOk());
+        Cookie changed = result.andReturn().getResponse().getCookie("lang");
+        if (changed != null) {
+            language = changed;
+        }
+        return HtmlPage.of(result);
     }
 }

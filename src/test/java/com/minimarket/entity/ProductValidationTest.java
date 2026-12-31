@@ -22,6 +22,12 @@ class ProductValidationTest {
     }
 
     @Test
+    void foodWithoutExpiryIsRejected() {
+        assertKey("food.exp-date.required",
+                () -> new Food("TP001", "Sữa", 1, price, category, mfg, null, null));
+    }
+
+    @Test
     void foodExpiryOnManufactureDateIsAccepted() {
         Food food = new Food("TP001", "Sữa", 1, price, category, mfg, mfg, null);
 
@@ -56,7 +62,7 @@ class ProductValidationTest {
 
     @Test
     void codeIsStoredNormalized() {
-        Food food = new Food(" tp001 ", "Sữa tươi Vinamilk", 12, price, category, null, null, null);
+        Food food = new Food(" tp001 ", "Sữa tươi Vinamilk", 12, price, category, null, mfg, null);
 
         assertEquals("TP001", food.getCode());
     }

@@ -43,7 +43,7 @@ public class M5UiFixture {
                 LocalDate.parse("2026-12-01"), LocalDate.parse("2027-01-15"), dairy));
         products.saveAll(IntStream.rangeClosed(101, 122)
                 .mapToObj(i -> new Food("TP" + i, "Hàng mẫu " + i, 30, new BigDecimal("10000"), food,
-                        null, null, null))
+                        null, LocalDate.parse("2027-12-01"), null))
                 .toList());
     }
 

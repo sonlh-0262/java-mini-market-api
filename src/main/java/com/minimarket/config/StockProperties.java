@@ -7,5 +7,6 @@ import org.springframework.validation.annotation.Validated;
 
 @Validated
 @ConfigurationProperties(prefix = "minimarket.stock")
-public record StockProperties(@DefaultValue("5") @Min(0) int lowThreshold) {
+public record StockProperties(@DefaultValue("5") @Min(0) int lowThreshold,
+                              @DefaultValue("20") @Min(0) int highlightThreshold) {
 }

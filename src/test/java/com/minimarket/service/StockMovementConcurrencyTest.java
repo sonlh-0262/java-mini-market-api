@@ -86,7 +86,7 @@ class StockMovementConcurrencyTest {
         InventoryService secondNode(ProductRepository products, ProductService productService,
                                     StockMovementRepository movements, InvoiceVerifier invoiceVerifier, Clock clock) {
             return new InventoryService(products, productService, event -> { },
-                    new StockProperties(5), product -> { }, movements, invoiceVerifier, clock);
+                    new StockProperties(5, 20), product -> { }, movements, invoiceVerifier, clock);
         }
     }
 }

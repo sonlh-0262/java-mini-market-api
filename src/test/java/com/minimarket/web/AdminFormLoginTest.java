@@ -3,6 +3,7 @@ package com.minimarket.web;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -16,6 +17,8 @@ import com.minimarket.fixtures.M4UserFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -98,16 +101,23 @@ class AdminFormLoginTest {
         mvc.perform(get("/logout")).andExpect(redirectedUrl("/admin/products"));
     }
 
-    @Test
-    void loginWithoutCsrfTokenIsRejected() throws Exception {
-        mvc.perform(post("/login").param("username", "admin").param("password", "Admin@123"))
-                .andExpect(status().isForbidden());
+    @ParameterizedTest
+    @ValueSource(strings = {"/login", "/logout", "/admin/products", "/admin/products/1", "/admin/products/1/delete"})
+    void formSentAfterSessionExpiredReturnsToLogin(String url) throws Exception {
+        mvc.perform(post(url).param("username", "admin").param("password", "Admin@123"))
+                .andExpect(redirectedUrl("/login?expired"))
+                .andExpect(unauthenticated());
+        mvc.perform(post("/mm" + url).contextPath("/mm")).andExpect(redirectedUrl("/mm/login?expired"));
+        mvc.perform(get("/login?expired"))
+                .andExpect(content().string(containsString("Phiên đăng nhập đã hết hạn.")));
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminWriteNeedsCsrfToken() throws Exception {
-        mvc.perform(post("/admin/products")).andExpect(status().isForbidden());
+        mvc.perform(post("/admin/products"))
+                .andExpect(status().isForbidden())
+                .andExpect(forwardedUrl("/access-denied"));
         mvc.perform(post("/admin/products").with(csrf())).andExpect(status().isOk());
     }
 

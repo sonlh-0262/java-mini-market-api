@@ -299,13 +299,27 @@ class ProductApiTest {
             "\"supplierId\":       | \"supplierId\":-  | supplierId",
             "2026-09-01            | 0999-09-01        | mfgDate",
             "2027-03-01            | +10000-03-01      | expDate",
-            "2027-03-01            | 2026-08-31        | expDate"
+            "2027-03-01            | 2026-08-31        | expDate",
+            "'\"expDate\":\"2027-03-01\",' | ''         | expDate"
     })
     void invalidBodyValueNamesField(String valid, String invalid, String field) throws Exception {
         assertProblem(send(post("/api/products"), food("TP090", "5000").replace(valid, invalid)), 400)
                 .andExpect(jsonPath("$.type").value("https://api.minimarket.example/problems/validation"))
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors." + field).isNotEmpty());
+    }
+
+    @Test
+    void updateCannotRemoveExpiryDate() throws Exception {
+        Long id = fixture.productId("TP001");
+        String body = food("TP001", "33000").replace("\"2027-03-01\"", "null");
+
+        assertProblem(send(putCurrent(id), body), 400)
+                .andExpect(jsonPath("$.detail").value("Thực phẩm phải có hạn dùng"))
+                .andExpect(jsonPath("$.errors.expDate").value("Thực phẩm phải có hạn dùng"));
+        assertProblem(send(putCurrent(id).header("Accept-Language", "en"), body), 400)
+                .andExpect(jsonPath("$.detail").value("Food must have an expiry date"));
+        mvc.perform(get("/api/products/{id}", id)).andExpect(jsonPath("$.price").value(32000));
     }
 
     @Test

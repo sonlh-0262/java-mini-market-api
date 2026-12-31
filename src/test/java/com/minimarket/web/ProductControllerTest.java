@@ -75,7 +75,8 @@ class ProductControllerTest {
         given(productService.create(any())).willReturn(NOODLES);
 
         mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content("""
-                {"code":"TP090","name":"Mì Hảo Hảo","type":"FOOD","quantity":100,"price":4500,"categoryId":1}"""))
+                {"code":"TP090","name":"Mì Hảo Hảo","type":"FOOD","quantity":100,"price":4500,"categoryId":1,
+                 "expDate":"2027-03-01"}"""))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/api/products/4")))
                 .andExpect(jsonPath("$.code").value("TP090"));

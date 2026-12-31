@@ -18,10 +18,13 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -54,7 +57,7 @@ public class SecurityConfig {
                         .anyRequest().denyAll())
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/admin/products")
                         .withObjectPostProcessor(rethrowServiceErrors()))
-                .exceptionHandling(errors -> errors.accessDeniedPage("/access-denied"))
+                .exceptionHandling(errors -> errors.accessDeniedHandler(loginWhenSessionIsGone()))
                 .build();
     }
 
@@ -103,6 +106,18 @@ public class SecurityConfig {
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler));
+    }
+
+    private static AccessDeniedHandler loginWhenSessionIsGone() {
+        AccessDeniedHandlerImpl showDenied = new AccessDeniedHandlerImpl();
+        showDenied.setErrorPage("/access-denied");
+        return (request, response, ex) -> {
+            if (SecurityContextHolder.getContext().getAuthentication() == null) {
+                response.sendRedirect(request.getContextPath() + "/login?expired");
+                return;
+            }
+            showDenied.handle(request, response, ex);
+        };
     }
 
     private static ObjectPostProcessor<UsernamePasswordAuthenticationFilter> rethrowServiceErrors() {

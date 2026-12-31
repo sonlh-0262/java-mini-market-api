@@ -33,7 +33,7 @@
             <td th:text="${page.number * page.size + stat.count}">1</td>
             <td th:text="${p.code}">TP001</td>
             <td th:text="${p.name}">Sữa tươi 1L</td>
-            <td th:text="${p.quantity}" th:classappend="${p.quantity < 20} ? 'low-stock'">50</td>
+            <td th:text="${p.quantity}" th:classappend="${p.quantity < highlightThreshold} ? 'low-stock'">50</td>
             <td th:text="${#numbers.formatDecimal(p.price, 1, 'POINT', p.price.stripTrailingZeros().scale() > 0 ? 2 : 0, 'COMMA')} + ' đ'">32.000 đ</td>
             <td th:text="${#temporals.format(p.expDate, 'dd/MM/yyyy')}">15/01/2027</td>
             <td sec:authorize="hasRole('ADMIN')">

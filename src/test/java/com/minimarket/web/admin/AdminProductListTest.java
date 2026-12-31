@@ -15,6 +15,7 @@ import com.minimarket.fixtures.M5UiFixture;
 import com.minimarket.repository.CategoryRepository;
 import com.minimarket.repository.ProductRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,7 +82,7 @@ class AdminProductListTest {
     @Test
     void nameIsEscaped() throws Exception {
         products.save(new Food("TP900", "<b>Test</b>", 5, new BigDecimal("1000"),
-                categories.findByName("Thực phẩm").orElseThrow(), null, null, null));
+                categories.findByName("Thực phẩm").orElseThrow(), null, LocalDate.parse("2027-12-01"), null));
 
         mvc.perform(get("/admin/products").param("keyword", "TP900"))
                 .andExpect(content().string(containsString("&lt;b&gt;Test&lt;/b&gt;")))
@@ -112,7 +113,7 @@ class AdminProductListTest {
     @Test
     void priceKeepsDecimalPart() throws Exception {
         products.save(new Food("TP900", "Kẹo lẻ", 5, new BigDecimal("1000.50"),
-                categories.findByName("Thực phẩm").orElseThrow(), null, null, null));
+                categories.findByName("Thực phẩm").orElseThrow(), null, LocalDate.parse("2027-12-01"), null));
 
         mvc.perform(get("/admin/products").param("keyword", "TP900"))
                 .andExpect(xpath("//tr[td='TP900']/td[5]").string("1.000,50 đ"));

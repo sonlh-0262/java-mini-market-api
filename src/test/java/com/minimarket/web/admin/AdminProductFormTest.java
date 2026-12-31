@@ -87,7 +87,9 @@ class AdminProductFormTest {
             "expDate  | ''    | Thực phẩm phải có hạn dùng",
             "expDate  | abc   | Giá trị của Hạn dùng không hợp lệ",
             "expDate  | 2026-11-30 | Hạn dùng phải >= ngày sản xuất",
-            "mfgDate  | 0001-01-01 | Năm phải từ 1000 đến 9999"
+            "mfgDate  | 0001-01-01 | Năm phải từ 1000 đến 9999",
+            "supplierId | 0   | Không tìm thấy nhà cung cấp 0",
+            "supplierId | abc | Giá trị của Nhà cung cấp không hợp lệ"
     })
     void invalidFieldRedisplaysFormWithMessage(String field, String value, String message) throws Exception {
         Map<String, String> input = validFood();
@@ -121,6 +123,28 @@ class AdminProductFormTest {
         assertThat(reloaded.count("//p[@class='flash']")).isZero();
         assertThat(fixture.productCount()).isEqualTo(26);
         assertThat(fixture.product("TP010").getName()).isEqualTo("Trà xanh");
+    }
+
+    @Test
+    void supplierIsChosenAndRemovedOnForm() throws Exception {
+        HtmlPage create = HtmlPage.of(mvc.perform(get("/admin/products/new")));
+        String supplier = "//select[@name='supplierId']/option";
+        assertThat(create.count(supplier)).isEqualTo(2);
+        assertThat(create.text(supplier + "[1]")).isEqualTo("-- Không có --");
+        assertThat(create.text(supplier + "[2]")).isEqualTo("Sữa Việt");
+        String supplierId = create.text(supplier + "[2]/@value");
+
+        Map<String, String> input = validFood();
+        input.put("supplierId", supplierId);
+        submit("/admin/products", input).andExpect(status().isFound());
+        Long id = fixture.product("TP010").getId();
+        assertThat(productService.findById(id).supplierId()).hasToString(supplierId);
+
+        Map<String, String> edit = renderedForm(id);
+        assertThat(edit).containsEntry("supplierId", supplierId);
+        edit.put("supplierId", "");
+        submit("/admin/products/" + id, edit).andExpect(status().isFound());
+        assertThat(productService.findById(id).supplierId()).isNull();
     }
 
     @Test

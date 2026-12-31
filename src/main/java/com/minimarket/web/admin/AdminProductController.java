@@ -1,14 +1,17 @@
 package com.minimarket.web.admin;
 
+import com.minimarket.config.StockProperties;
 import com.minimarket.dto.CategoryResponse;
 import com.minimarket.dto.ProductFilter;
 import com.minimarket.dto.ProductResponse;
+import com.minimarket.dto.SupplierResponse;
 import com.minimarket.entity.ProductType;
 import com.minimarket.exception.ConflictException;
 import com.minimarket.exception.InvalidFieldException;
 import com.minimarket.exception.NotFoundException;
 import com.minimarket.service.CategoryService;
 import com.minimarket.service.ProductService;
+import com.minimarket.service.SupplierService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -46,10 +49,15 @@ public class AdminProductController {
 
     private final ProductService productService;
     private final CategoryService categoryService;
+    private final SupplierService supplierService;
+    private final StockProperties stock;
 
-    public AdminProductController(ProductService productService, CategoryService categoryService) {
+    public AdminProductController(ProductService productService, CategoryService categoryService,
+                                  SupplierService supplierService, StockProperties stock) {
         this.productService = productService;
         this.categoryService = categoryService;
+        this.supplierService = supplierService;
+        this.stock = stock;
     }
 
     @InitBinder("productForm")
@@ -64,6 +72,11 @@ public class AdminProductController {
         return categoryService.findAll();
     }
 
+    @ModelAttribute("suppliers")
+    List<SupplierResponse> suppliers() {
+        return supplierService.findAll();
+    }
+
     @ModelAttribute("productTypes")
     ProductType[] productTypes() {
         return ProductType.values();
@@ -75,6 +88,7 @@ public class AdminProductController {
         model.addAttribute("page", productService.search(new ProductFilter(null, keyword),
                 PageRequest.of(page, PAGE_SIZE, Sort.by("code"))));
         model.addAttribute("keyword", keyword);
+        model.addAttribute("highlightThreshold", stock.highlightThreshold());
         return "admin/products/list";
     }
 
@@ -87,7 +101,6 @@ public class AdminProductController {
     @PostMapping
     public String create(@Valid @ModelAttribute("productForm") ProductForm form, BindingResult result,
                          RedirectAttributes redirect) {
-        requireFoodExpiry(form, result);
         if (result.hasErrors()) {
             return FORM_VIEW;
         }
@@ -118,7 +131,6 @@ public class AdminProductController {
     public String update(@PathVariable Long id, @Valid @ModelAttribute("productForm") ProductForm form,
                          BindingResult result, RedirectAttributes redirect) {
         form.setId(id);
-        requireFoodExpiry(form, result);
         if (result.hasErrors()) {
             return FORM_VIEW;
         }
@@ -160,12 +172,6 @@ public class AdminProductController {
     @ExceptionHandler(NotFoundException.class)
     void notFound(HttpServletResponse response) throws IOException {
         response.sendError(HttpStatus.NOT_FOUND.value());
-    }
-
-    private static void requireFoodExpiry(ProductForm form, BindingResult result) {
-        if (form.getType() == ProductType.FOOD && form.getExpDate() == null && !result.hasFieldErrors("expDate")) {
-            result.rejectValue("expDate", "required");
-        }
     }
 
     private static boolean violates(DataIntegrityViolationException ex, ConstraintKind kind) {
